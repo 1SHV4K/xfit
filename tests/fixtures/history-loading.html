@@ -1,0 +1,23 @@
+<!doctype html><meta charset="utf-8"><title>Synthetic History fixture</title>
+<!-- Representative ARIA structure for the reported layout, not captured X markup. -->
+<style>[hidden]{display:none!important}</style>
+<button onclick="history.pushState({},'', '/home')">Home</button>
+<main><div data-testid="primaryColumn">
+<div class="history-layout"><header><h2>History</h2><nav><div role="tablist">
+<button role="tab" aria-controls="bookmarks" aria-selected="true">Bookmarks</button>
+<button role="tab" aria-controls="likes" aria-selected="false">Likes</button>
+</div></nav></header>
+<div id="loading"><span role="progressbar"></span></div>
+<div id="likes" hidden><button onclick="this.textContent='Clicked'">Native action</button></div>
+</div></div></main>
+<script>
+document.addEventListener('click', event => {
+  const active = event.target.closest('[role=tab]');
+  if (!active) return;
+  for (const tab of document.querySelectorAll('[role=tab]')) {
+    const selected = tab === active;
+    tab.setAttribute('aria-selected', String(selected));
+    (document.getElementById(tab.getAttribute('aria-controls')) ?? document.querySelector('#loading')).hidden = !selected;
+  }
+});
+</script>

@@ -1,4 +1,6 @@
+import { diagnostic } from "../../src/integration/x/diagnostics";
 import { applyShadowStyles } from "../../src/integration/x/theme-adapter";
+import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
 import { BookmarkPageExperiment } from "../../src/experiments/BookmarkPageExperiment";
@@ -9,15 +11,30 @@ import css from "./style.css?inline";
 export default defineContentScript({
   matches: ["https://x.com/*"],
   main(ctx) {
-    observeRoute(ctx, () =>
-      trackPage((host, feed) => {
+    diagnostic("Content script initialized");
+    observeRoute(ctx, (url) =>
+      trackPage(url, (host, initialCategory, remember) => {
         const shadow = host.attachShadow({ mode: "open" });
         applyShadowStyles(shadow, css);
         const container = document.createElement("div");
         shadow.append(container);
-        const root = createRoot(container);
-        root.render(<BookmarkPageExperiment feed={feed} />);
-        return () => root.unmount();
+        const root = createRoot(container, {
+          onUncaughtError: () =>
+            diagnostic("Runtime error", { stage: "React render" }),
+        });
+        return {
+          render: (feed) =>
+            flushSync(() =>
+              root.render(
+                <BookmarkPageExperiment
+                  feed={feed}
+                  initialCategory={initialCategory}
+                  remember={remember}
+                />,
+              ),
+            ),
+          dispose: () => root.unmount(),
+        };
       }),
     );
     browser.runtime

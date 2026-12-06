@@ -1,3 +1,4 @@
+import { diagnostic } from "../integration/x/diagnostics";
 import { useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { browser } from "wxt/browser";
 import { CategoryBar } from "../components/categories/CategoryBar";
@@ -12,9 +13,17 @@ import { request } from "../storage/messages";
 import type { ExperimentalBookmark } from "../types/bookmark";
 import { normalizePostUrl } from "../utils/post-url";
 
-export function BookmarkPageExperiment({ feed }: { feed: HTMLElement | null }) {
+export function BookmarkPageExperiment({
+  feed,
+  initialCategory,
+  remember,
+}: {
+  feed: HTMLElement | null;
+  initialCategory: string | null;
+  remember: (id: string | null) => void;
+}) {
   const [rows, setRows] = useState<ExperimentalBookmark[]>([]);
-  const [selected, select] = useState<string | null>("all");
+  const [selected, select] = useState<string | null>(initialCategory);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [picker, setPicker] = useState<{
@@ -55,18 +64,36 @@ export function BookmarkPageExperiment({ feed }: { feed: HTMLElement | null }) {
     if (!feed || selected === "all") return;
     const previous = feed.style.getPropertyValue("display");
     const priority = feed.style.getPropertyPriority("display");
+    const originalPage = location.pathname;
     const scrollY = window.scrollY;
     feed.style.setProperty("display", "none", "important");
     return () => {
+      if (
+        feed.style.getPropertyValue("display") !== "none" ||
+        feed.style.getPropertyPriority("display") !== "important"
+      )
+        return;
       feed.style.setProperty("display", previous, priority);
-      if (location.pathname === "/i/bookmarks")
+      diagnostic("Native feed restored");
+      if (
+        feed.isConnected &&
+        location.pathname === originalPage &&
+        feed.getClientRects().length
+      )
         window.scrollTo({ top: scrollY, behavior: "instant" });
     };
   }, [feed, selected === "all"]);
   return (
     <section aria-label="Local test library">
       <strong>Local test library</strong>
-      <CategoryBar rows={rows} selected={selected} select={select} />
+      <CategoryBar
+        rows={rows}
+        selected={selected}
+        select={(id) => {
+          remember(id);
+          select(id);
+        }}
+      />
       <form
         onSubmit={(e) => {
           e.preventDefault();

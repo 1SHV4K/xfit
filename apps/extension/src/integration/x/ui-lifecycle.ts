@@ -1,69 +1,298 @@
 import { findAnchors, findBookmarksPageContainer } from "./page-adapter";
+import {
+  detectPageContext,
+  historyAnchors,
+  type XPageContext,
+} from "./history-adapter";
+import { diagnostic, diagnosticsEnabled } from "./diagnostics";
+
+interface View {
+  render(feed: HTMLElement | null): void;
+  dispose(): void;
+}
+interface Mounted {
+  view: View;
+  host: HTMLElement;
+  anchor: Element;
+  feed: HTMLElement | null;
+  context: XPageContext;
+}
+
+const hostTag = "x-bookmark-library";
+// React replacements can copy a host element without copying its shadow root.
+const owner = crypto.randomUUID();
+const ownedHost = hostTag + '[data-library-owner="' + owner + '"]';
+const attributes = [
+  "aria-label",
+  "role",
+  "data-testid",
+  "aria-selected",
+  "aria-labelledby",
+  "aria-controls",
+  "aria-hidden",
+  "hidden",
+  "id",
+  "href",
+];
 
 export function trackPage(
-  mount: (host: HTMLElement, feed: HTMLElement | null) => () => void,
+  url: URL,
+  mount: (
+    host: HTMLElement,
+    category: string | null,
+    remember: (id: string | null) => void,
+  ) => View,
 ) {
-  let current:
-    | { host: HTMLElement; feed: HTMLElement | null; dispose: () => void }
-    | undefined;
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  function clear() {
-    if (!current) return;
-    current.dispose();
-    current.host.remove();
-    current = undefined;
+  let current: Mounted | undefined;
+  let category: string | null = "all";
+  let context: XPageContext = "unknown";
+  let disposed = false;
+  let queued = false;
+  let observed: Element[] = [];
+  let hidden = false;
+  let lastLayout = "";
+  let firstMount = true;
+  let lastScheduled = "";
+  let observedList: HTMLElement | undefined;
+
+  function log(event: string, reason: string) {
+    if (!diagnosticsEnabled) return;
+    diagnostic(event, {
+      path: url.pathname,
+      context,
+      reason,
+      observerAttached: observed.length > 0,
+      anchorConnected: !!current?.anchor.isConnected,
+      hostConnected: !!current?.host.isConnected,
+      hosts: document.getElementsByTagName(hostTag).length,
+      feedConnected: !!current?.feed?.isConnected,
+    });
   }
-  const observer = new MutationObserver(() => {
-    timer ??= setTimeout(refresh, 30);
+  function clear(reason: string) {
+    if (!current) return;
+    log("Cleanup triggered", reason);
+    const old = current;
+    current = undefined;
+    old.view.dispose();
+    old.host.remove();
+    hidden = false;
+    log("React root unmounted", reason);
+  }
+
+  const observer = new MutationObserver((records) => {
+    const relevant = records.find((record) => {
+      const target =
+        record.target instanceof Element
+          ? record.target
+          : record.target.parentElement;
+      if (!target || target.closest("article,[role=article]")) return false;
+      if (record.attributeName === "style" || record.attributeName === "class")
+        return diagnosticsEnabled && !!current && target.contains(current.host);
+      if (
+        record.type === "childList" &&
+        !record.removedNodes.length &&
+        record.addedNodes.length === 1 &&
+        record.addedNodes[0] === current?.host
+      )
+        return false;
+      return true;
+    });
+    if (!relevant || queued || disposed) return;
+    queued = true;
+    const reason = relevant.attributeName ?? relevant.type;
+    if (lastScheduled !== reason) log("Reconciliation scheduled", reason);
+    lastScheduled = reason;
+    queueMicrotask(() => {
+      queued = false;
+      if (!disposed) reconcile(reason);
+    });
   });
-  function refresh() {
-    timer = undefined;
-    observer.disconnect();
-    const column = findBookmarksPageContainer();
-    const anchors = column && findAnchors(column);
-    if (!anchors) clear();
-    else if (
-      !current ||
-      current.host.parentElement !== anchors.parent ||
-      current.feed !== anchors.feed ||
-      (anchors.before !== current.host &&
-        current.host.nextElementSibling !== anchors.before)
-    ) {
-      clear();
-      const host = document.createElement("x-bookmark-library");
-      anchors.parent.insertBefore(
-        host,
-        anchors.before?.isConnected ? anchors.before : null,
-      );
-      try {
-        current = {
-          host,
-          feed: anchors.feed,
-          dispose: mount(host, anchors.feed),
-        };
-      } catch (error) {
-        host.remove();
-        console.error("Bookmark library mount failed", error);
-      }
+
+  function bind(target: Element, list?: HTMLElement) {
+    const chain: Element[] = [];
+    for (let el: Element | null = target; el; el = el.parentElement)
+      chain.push(el);
+    if (
+      observedList === list &&
+      observed.length === chain.length &&
+      chain.every((el, i) => observed[i] === el)
+    )
+      return;
+    if (observed.length) {
+      observer.disconnect();
+      log("MutationObserver disconnected", "rebind");
     }
-    // Observe direct replacements along the ancestry and structure within the column.
-    const target =
-      column ??
-      document.querySelector("main") ??
-      document.querySelector("#react-root") ??
-      document.body;
+    observed = chain;
+    observedList = list;
+    const filter = diagnosticsEnabled
+      ? [...attributes, "class", "style"]
+      : attributes;
     observer.observe(target, {
       childList: true,
       subtree: true,
-      attributeFilter: ["aria-label", "role", "data-testid"],
+      attributeFilter: filter,
     });
-    for (let el = target.parentElement; el; el = el.parentElement)
-      observer.observe(el, { childList: true });
+    if (list)
+      observer.observe(list, {
+        subtree: true,
+        childList: true,
+        characterData: true,
+        attributeFilter: filter,
+      });
+    for (const ancestor of chain.slice(1))
+      observer.observe(ancestor, {
+        childList: true,
+        ...(diagnosticsEnabled
+          ? { attributeFilter: ["style", "class", "hidden"] }
+          : {}),
+      });
+    log("MutationObserver attached", "layout scope");
   }
-  refresh();
+
+  function reconcile(reason: string) {
+    try {
+      const column = findBookmarksPageContainer();
+      const next = detectPageContext(url, column);
+      // Bind before resolving or mounting so a failure cannot strand the observer.
+      bind(
+        column ??
+          document.querySelector("main") ??
+          document.querySelector("#react-root") ??
+          document.body,
+        next.list,
+      );
+      if (!lastLayout || context !== next.context) {
+        context = next.context;
+        log("Context changed", reason);
+        if (context === "unknown") log("Active tab ambiguous", reason);
+      }
+      if (context === "history-likes") category = "all";
+      for (const copy of column?.querySelectorAll(ownedHost) ?? []) {
+        if (copy !== current?.host) copy.remove();
+      }
+      const layout =
+        column &&
+        (context === "legacy-bookmarks"
+          ? findAnchors(column)
+          : context === "history-bookmarks" && next.list && next.selected
+            ? historyAnchors(column, next.list, next.selected)
+            : null);
+      const summary = [context, !!layout, !!layout?.feed].join("/");
+      const changed = lastLayout !== summary;
+      if (changed) {
+        lastLayout = summary;
+        log(
+          "Layout",
+          layout
+            ? layout.feed
+              ? "anchor and feed available"
+              : "anchor available; feed pending or uncertain"
+            : context === "unknown"
+              ? "waiting for confirmed tab"
+              : context === "history-likes"
+                ? "Likes selected"
+                : "unsupported anchor",
+        );
+      }
+      if (current && !current.host.isConnected)
+        log("Extension host disconnected", reason);
+      if (current && !current.anchor.isConnected)
+        log("Insertion anchor disconnected", reason);
+      if (!layout) {
+        clear(context);
+        if (changed) {
+          log("Remount rejected", context);
+          log("Reconciliation completed", reason);
+        }
+        return;
+      }
+      const active = current;
+      if (!active || active.anchor !== layout.anchor)
+        log(
+          active ? "Insertion anchor replaced" : "Insertion anchor discovered",
+          reason,
+        );
+      if (active?.feed !== layout.feed && (active?.feed || layout.feed))
+        log(
+          active?.feed ? "Native feed replaced" : "Native feed discovered",
+          reason,
+        );
+      const valid =
+        active &&
+        active.context === context &&
+        active.host.isConnected &&
+        layout.anchor.isConnected &&
+        active.host.parentElement === layout.parent &&
+        (layout.before === active.host ||
+          active.host.nextElementSibling === layout.before);
+      let updated = false;
+      if (valid) {
+        active.anchor = layout.anchor;
+        if (active.feed !== layout.feed) {
+          active.feed = layout.feed;
+          active.view.render(layout.feed);
+          updated = true;
+        }
+      } else {
+        const before =
+          active && layout.before === active.host
+            ? active.host.nextElementSibling
+            : layout.before;
+        clear("stale host or placement");
+        log("Remount attempted", firstMount ? "initial mount" : reason);
+        const host = document.createElement(hostTag);
+        log("Extension host created", reason);
+        host.dataset.libraryOwner = owner;
+        layout.parent.insertBefore(host, before?.isConnected ? before : null);
+        try {
+          const view = mount(host, category, (id) => {
+            if (current?.host === host) category = id;
+          });
+          current = {
+            view,
+            host,
+            anchor: layout.anchor,
+            feed: layout.feed,
+            context,
+          };
+          log("Extension host connected", reason);
+          view.render(layout.feed);
+          log("React root mounted", reason);
+          log("Remount succeeded", reason);
+          firstMount = false;
+          updated = true;
+        } catch (error) {
+          host.remove();
+          throw error;
+        }
+      }
+      if (diagnosticsEnabled && current) {
+        const invisible =
+          !current.host.checkVisibility({
+            visibilityProperty: true,
+            opacityProperty: true,
+          }) || !current.host.getClientRects().length;
+        if (hidden !== invisible) {
+          hidden = invisible;
+          log(
+            invisible ? "Extension host hidden" : "Extension host visible",
+            reason,
+          );
+        }
+      }
+      if (changed || updated) log("Reconciliation completed", reason);
+    } catch {
+      log("Runtime error", "layout reconciliation");
+      clear("runtime error");
+    }
+  }
+  reconcile("route entry");
   return () => {
-    clearTimeout(timer);
+    disposed = true;
     observer.disconnect();
-    clear();
+    observed = [];
+    observedList = undefined;
+    log("MutationObserver disconnected", "route disposal");
+    clear("route disposal");
   };
 }

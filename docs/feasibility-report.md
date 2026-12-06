@@ -155,3 +155,181 @@ Checked browser items below refer to automated tests on synthetic documents in a
 ## H. Phase conclusion
 
 **PHASE 0 REQUIRES FURTHER VALIDATION**. The production bundle and fixture experiments support the local-link design. The release decision still depends on authenticated layout, SPA behavior, native feed preservation and policy review. Keep explicit categorization and link cards as the working baseline.
+
+## History correction — diagnosis before changes
+
+The user's manual report describes /i/history, a History title, native Bookmarks and Likes tabs, a bookmark feed under the selected Bookmarks tab, and no extension UI. Only the written screenshot description was attached to this chat. No authenticated browser tab was connected for DOM inspection.
+
+The original production manifest already matched https://x.com/*. The exact legacy route check prevented trackPage from starting on History. Even after expanding the route, findAnchors required an English Bookmarks heading and expected a standalone, narrowly labelled region containing an article. Its fallback inserted relative to the heading without recognizing native tabs. The mutation filter omitted aria-selected, and category cleanup checked the legacy pathname for scroll restoration. These are confirmed code findings. Actual live roles, names, selection signals, feed boundaries and loading behavior remain unverified.
+
+### Corrective implementation and evidence
+
+- **Route and layout.** Changed `routes.ts`, `route-observer.ts`, `ui-lifecycle.ts` and the content entrypoint. Added `history-adapter.ts` and `diagnostics.ts`. The new context model distinguishes legacy Bookmarks, History Bookmarks, History Likes, other routes and unknown History states. Only the two bookmark contexts can mount. A known tab layout with an unverified feed boundary supports an additive local view. An unrecognized placement leaves the native page alone.
+- **Cleanup.** Updated `BookmarkPageExperiment.tsx` to log feed restoration in development and scope scroll restoration to the originating pathname and a rendered feed. The shadow host, native tabs and local repository retain their respective ownership. Same-URL selection mutations trigger a context check before the next paint. Replaced content and missing hosts use the existing coalesced reconciliation.
+- **Tests.** Kept the original cases in `tests/browser.mjs` and added `tests/history-browser.mjs` and `tests/fixtures/history-page.html`. The browser suite verified placement, persistence of previously moved links, category filtering without a new document, All Bookmarks, Likes from an open picker, three tab round trips, a usable Likes action, host replacement, feed replacement, missing anchors, unknown/conflicting selections, localized tab labels with panel identifiers, refresh and SPA history traversal.
+- **Delivery.** Updated this report, the decision log, manual testing guide and README. Regenerated the unpacked content bundles for development, fixture and production. The storage schema, worker, dependencies and manifest permissions did not change.
+
+| Command executed | Actual result |
+|---|---|
+| `pnpm install --frozen-lockfile --ignore-scripts` | Lockfile passed supply-chain policies and was up to date. |
+| `pnpm typecheck` | WXT generated types and TypeScript exited 0. |
+| `pnpm test` | 1 test file, 11 tests passed. |
+| `pnpm build:dev`, `pnpm build`, `pnpm --filter extension exec wxt build --mode fixture` | All exited 0. WXT reported total sizes of 463.76 kB, 252.19 kB and 463.81 kB respectively. |
+| `PLAYWRIGHT_BROWSERS_PATH=/tmp/x-bookmark-browsers CHECK_CHROME_UI=1 TEST_BUILD=production pnpm test:browser` and the same command with `TEST_BUILD=fixture` and `TEST_BUILD=dev` | All three printed PASS for History and the legacy regression suite. The development build emitted structured layout messages, and the production and fixture builds omitted them. |
+| Read `apps/extension/.output/chrome-mv3/manifest.json` | Manifest V3, one content-script match on https://x.com/* and only the storage permission. |
+
+Initial History test runs caught an ambiguous test button name and an assertion that sampled a removed feed before observer cleanup. The revised test selects the exact action and waits for restoration on the removed element. Final runs passed using the built bundles. Authenticated revalidation is still pending. See the [History manual procedure](manual-testing.md#revalidate-the-history-layout-in-the-existing-chrome-profile).
+
+### Corrective completion checklist
+
+Implementation and automated functionality items below refer to source inspection and synthetic Chrome tests. The user's existing personal library was not inspected. Cross-layout persistence was verified on previously written fixture data.
+
+
+### Diagnosis
+
+- [x] Existing implementation inspected.
+- [x] Actual root cause identified or clearly documented as unresolved.
+- [x] User-reported screenshot observations recorded.
+- [x] Previous route assumptions evaluated.
+
+### Route and layout support
+
+- [x] Legacy Bookmarks route remains supported.
+- [x] History route supported.
+- [x] Bookmarks active-tab detection implemented.
+- [x] Likes active-tab detection implemented.
+- [x] Unknown states handled safely.
+- [x] Layout-aware category insertion implemented.
+
+### Lifecycle
+
+- [x] Category interface mounts on Bookmarks.
+- [x] Category interface disappears on Likes.
+- [x] Switching tabs without navigation is handled.
+- [x] Returning to Bookmarks remounts the interface.
+- [x] Duplicate interfaces prevented.
+- [x] Native feed visibility restored.
+- [x] Observers and event listeners cleaned up.
+
+### Functionality
+
+- [x] Experimental categories remain functional.
+- [x] Local bookmark rendering works.
+- [x] Category switching does not reload X.
+- [x] Bookmark movement works.
+- [x] Native navigation on both synthetic layouts remains functional.
+- [x] Existing local data remains intact.
+
+### Verification
+
+- [x] Existing automated tests pass.
+- [x] New History-page tests pass.
+- [x] TypeScript checks pass.
+- [x] Production build succeeds.
+- [x] Browser permissions remain minimal.
+- [x] Development diagnostics available.
+- [x] Documentation updated.
+- [x] Manual testing instructions provided.
+
+### Authenticated live validation
+
+- [ ] Category bar visibly appears on the actual History page.
+- [ ] Programming category displays its local cards.
+- [ ] All Bookmarks restores the native feed.
+- [ ] Likes does not display extension categories.
+- [ ] Returning to Bookmarks works.
+- [ ] SPA navigation works on the authenticated website.
+- [ ] Native X functionality remains unaffected.
+
+**PHASE 0 REQUIRES FURTHER VALIDATION**
+
+## Category bar disappearance after native feed loading
+
+**Live evidence.** The tester observed the Local test library alongside a spinner on /i/history with Bookmarks selected. Once posts and media loaded, the interface disappeared while the route and native selection stayed the same. The attachment contained the written account of both screenshots. No authenticated X tab was accessible for a post-fix test or DOM inspection.
+
+**Reproduction and cause.** The old unpacked development build passed the previous History suite. On a new synthetic layout, the host mounted beside a loading state. After replacing its spinner wrapper with a section containing a post, Chrome reported `Post-load host count: 0 original connected: false`. The previous resolver walked up to the column child when it lacked a linked panel. That child wrapped both the navigation and the timeline. Adding the post made the resolver reject the branch, and cleanup unmounted the valid interface. A separate defect reset category state whenever the feed reference changed. The old code tracked a host reference, not just a Boolean.
+
+This establishes a fixture cause. On the user's page, native host/ancestor replacement, changing tab semantics, CSS visibility, an observer-rebinding gap or a runtime error remain alternate explanations. The screenshots do not distinguish them. The corrected trace and read-only structural probe distinguish missing DOM from hidden DOM and extension-initiated cleanup.
+
+**Changes.** Updated `history-adapter.ts`, `page-adapter.ts`, `ui-lifecycle.ts`, `diagnostics.ts`, `entrypoints/content/index.tsx` and `BookmarkPageExperiment.tsx`. Updated `tests/browser.mjs` and `tests/history-browser.mjs`; added `tests/loading-browser.mjs` and `tests/fixtures/history-loading.html`. Regenerated all three unpacked bundles and updated the README, decisions and manual guide.
+
+**Regression evidence.** Fixture A transitions from spinner to an unlinked populated section while keeping the exact host, then introduces a linked panel while a category is open. B removes the host with a picker open. C and D replace the navigation, panel, column and main ancestor, including a copied host shell, then mutate the new tabs. E removes and restores the selected signal. F runs four feed/host replacements, checks four matching unmounts/remounts, one host, preserved AI cards and restoration on each old feed. Twenty post-content mutations produce no new lifecycle events after settling. G switches to Likes within the same task as host/feed replacement and tests departure while recovery is pending. H uses the existing already-populated History fixture. These scenarios share two synthetic documents. No captured X content is involved.
+
+| Commands run from the project root | Result |
+|---|---|
+| `pnpm install --frozen-lockfile --ignore-scripts` | Lockfile passed policy validation and was up to date. |
+| `pnpm typecheck` and `pnpm test` | Strict TypeScript passed; 1 Vitest file and 11 tests passed. |
+| `pnpm build:dev`, `pnpm build`, `pnpm --filter extension exec wxt build --mode fixture` | WXT produced development, production and fixture bundles. |
+| `PLAYWRIGHT_BROWSERS_PATH=/tmp/x-bookmark-browsers CHECK_CHROME_UI=1 TEST_BUILD=dev pnpm test:browser` and the same command with `TEST_BUILD=fixture` and `TEST_BUILD=production` | All three exited 0. Each printed PASS for History, loading/recovery, and the legacy extension suite. |
+| Read the generated production manifest | MV3, storage permission, one content-script match on https://x.com/* and the existing background worker. |
+
+**Build for installation.** `/home/ishvak/Projects/xfit/x-bookmark-manager/apps/extension/.output/chrome-mv3`. The [live test and diagnostic procedure](manual-testing.md#verify-the-loading-to-feed-transition) also covers the development bundle.
+
+### Loading correction completion checklist
+
+Checks under implementation and automated verification describe synthetic browser evidence. The authenticated section applies to the newly built extension.
+
+
+### Diagnosis
+
+- [x] Existing lifecycle implementation inspected.
+- [x] Screenshot evidence documented.
+- [x] Host removal, visibility and unmounting scenarios investigated.
+- [x] Root cause established or clearly marked unresolved.
+- [x] Actionable lifecycle diagnostics implemented.
+
+### Mounting architecture
+
+- [x] Stable insertion-point resolution implemented.
+- [x] Host connectivity checked.
+- [x] Stale mount references cleaned up.
+- [x] Centralized reconciliation implemented.
+- [x] Reconciliation is idempotent.
+- [x] Concurrent or stale mounts handled safely.
+- [x] No duplicate React roots.
+
+### Dynamic rendering
+
+- [x] Loading-to-loaded transition handled.
+- [x] Native feed replacement handled.
+- [x] Extension host removal handled.
+- [x] Insertion anchor replacement handled.
+- [x] Observer target replacement handled.
+- [x] Temporary ambiguous states handled.
+- [x] No arbitrary fixed-delay dependency.
+- [x] No infinite remount loop.
+
+### Existing functionality
+
+- [x] Category filtering still works.
+- [x] Local bookmark movement works.
+- [x] Existing data remains intact.
+- [x] All Bookmarks restores the native feed.
+- [x] Likes remains unaffected.
+- [x] SPA navigation remains functional.
+- [x] Popup cleanup remains functional.
+
+### Automated verification
+
+- [x] Previous tests pass.
+- [x] New lifecycle tests pass.
+- [x] Browser fixture tests pass.
+- [x] TypeScript checks pass.
+- [x] Development build succeeds.
+- [x] Production build succeeds.
+- [x] Permissions remain minimal.
+- [x] Documentation updated.
+
+### Authenticated live verification
+
+- [ ] Category interface appears on X History.
+- [ ] Category interface survives completion of native bookmark loading.
+- [ ] Interface remains available after scrolling.
+- [ ] Interface does not duplicate.
+- [ ] Category switching works.
+- [ ] All Bookmarks restores native feed.
+- [ ] Likes switching works.
+- [ ] Returning to Bookmarks works.
+- [ ] Refresh and SPA navigation work.
+
+**PHASE 0 REQUIRES FURTHER VALIDATION**

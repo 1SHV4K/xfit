@@ -31,3 +31,7 @@ The test opens a disposable browser profile and serves synthetic HTML at the X U
 WXT, Manifest V3, React, strict TypeScript, Shadow DOM, Floating UI and extension local storage. Vitest covers repository and URL behavior. Playwright exercises the built extension with a real browser and worker. The normal build requests storage and matches only HTTPS x.com pages.
 
 The baseline supports local cards, reassignment and manual link entry. Live DOM compatibility, native save confirmation, full previews, complete history and verified account switching remain open. Category creation is a disabled mock control. [Product overview](docs/product-overview.md) · [Feasibility report and checklist](docs/feasibility-report.md) · [Technical decisions](docs/technical-decisions.md) · [Manual testing](docs/manual-testing.md)
+
+The corrected Phase 0 adapter recognizes legacy Bookmarks and the Bookmarks tab of History in synthetic browser tests. Likes and ambiguous History states leave the extension UI unmounted. See [History revalidation and safe diagnostics](docs/manual-testing.md#revalidate-the-history-layout-in-the-existing-chrome-profile) for the signed-in browser check.
+
+To check the reported disappearance after X populates History, follow [Verify the loading-to-feed transition](docs/manual-testing.md#verify-the-loading-to-feed-transition). The development build includes a lifecycle trace. The browser suite reproduces spinner replacement, host removal and repeated timeline rerenders using synthetic documents.

@@ -1,15 +1,20 @@
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
-import { isBookmarksPage } from "./routes";
+import { diagnostic } from "./diagnostics";
+import { isHistoryPage, isBookmarksPage } from "./routes";
 export function observeRoute(
   ctx: ContentScriptContext,
-  enter: () => () => void,
+  enter: (url: URL) => () => void,
 ) {
   let stop: (() => void) | undefined;
   function navigate(url: URL) {
     stop?.();
     stop = undefined;
-    if (!isBookmarksPage(url)) return;
-    stop = enter();
+    if (!isBookmarksPage(url) && !isHistoryPage(url)) {
+      diagnostic("Route", { context: "other" });
+      return;
+    }
+    diagnostic("Route", { pathname: url.pathname });
+    stop = enter(url);
   }
   ctx.addEventListener(window, "wxt:locationchange", ({ newUrl }) =>
     navigate(newUrl),

@@ -1,9 +1,16 @@
+import { checkLoading } from "./loading-browser.mjs";
+import { checkHistory } from "./history-browser.mjs";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
 import { chromium } from "playwright-core";
 
 const html = await readFile("tests/fixtures/bookmarks-page.html", "utf8");
+const loadingHtml = await readFile(
+  "tests/fixtures/history-loading.html",
+  "utf8",
+);
+const historyHtml = await readFile("tests/fixtures/history-page.html", "utf8");
 const unsupported = await readFile("tests/fixtures/timeline.html", "utf8");
 const mode = process.env.TEST_BUILD ?? "fixture";
 const dir = path.resolve(
@@ -31,9 +38,13 @@ try {
     route.request().url().startsWith("https://x.com/") &&
     route.request().resourceType() === "document"
       ? route.fulfill({
-          body: route.request().url().includes("unsupported")
-            ? unsupported
-            : html,
+          body: route.request().url().endsWith("?loading")
+            ? loadingHtml
+            : route.request().url().includes("unsupported")
+              ? unsupported
+              : new URL(route.request().url()).pathname === "/i/history"
+                ? historyHtml
+                : html,
           contentType: "text/html",
         })
       : route.abort(),
@@ -41,6 +52,11 @@ try {
   const page = await context.newPage();
   page.setDefaultTimeout(6500);
   const errors = [];
+  const layouts = [];
+  page.on("console", (message) => {
+    if (message.text().startsWith("[X Bookmark Manager] Layout"))
+      layouts.push(message.text());
+  });
   page.on("pageerror", (e) => errors.push(e.message));
   const pong = page.waitForEvent("console", {
     predicate: (m) => m.text().includes("Manager] PONG"),
@@ -150,13 +166,9 @@ try {
     el.replaceWith(next);
   });
   await button("All Bookmarks").waitFor();
-  await page.waitForFunction(
-    () =>
-      document
-        .querySelector("x-bookmark-library")
-        ?.shadowRoot?.querySelector("[aria-pressed=true]")?.textContent ===
-      "All Bookmarks",
-  );
+  await native.waitFor({ state: "hidden" });
+  assert.equal(await button("AI (4)").getAttribute("aria-pressed"), "true");
+  await button("All Bookmarks").click();
   assert.equal(await old.evaluate((el) => el.style.display), "grid");
   assert.equal(await native.evaluate((el) => el.style.display), "flex");
   await native.evaluate((el) => el.removeAttribute("aria-label"));
@@ -170,6 +182,9 @@ try {
   await page.goto("https://x.com/i/bookmarks?unsupported");
   await page.getByText("Native post").waitFor();
   assert.equal(await host.count(), 0);
+  await checkHistory(page);
+  await checkLoading(page, mode === "dev");
+  assert.equal(layouts.length > 0, mode === "dev");
   assert.deepEqual(errors, []);
   console.log(
     "PASS",

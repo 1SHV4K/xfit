@@ -26,6 +26,7 @@ export function findAnchors(column: HTMLElement) {
   // Do not insert into an ancestor that also contains the page header.
   if (!feed && headerBlock.querySelector("article,nav,section")) return null;
   return {
+    anchor: headerBlock,
     before: feed ?? headerBlock.nextElementSibling,
     parent: feed?.parentElement ?? column,
     feed,
