@@ -1,5 +1,6 @@
-import { diagnostic } from "../integration/x/diagnostics";
-import { useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { historyEntryKey } from "../storage/category-return";
+import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
+import { useCallback, useEffect, useRef, useMemo, useState } from "react";
 import { browser } from "wxt/browser";
 import { CategoryBar } from "../components/categories/CategoryBar";
 import { CategoryFeed } from "../components/bookmarks/CategoryFeed";
@@ -24,6 +25,7 @@ export function BookmarkPageExperiment({
 }) {
   const [rows, setRows] = useState<ExperimentalBookmark[]>([]);
   const [selected, select] = useState<string | null>(initialCategory);
+  const interacted = useRef(false);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [picker, setPicker] = useState<{
@@ -35,12 +37,27 @@ export function BookmarkPageExperiment({
   const close = useCallback(() => setPicker(null), []);
   useEffect(() => {
     let live = true;
+    const entry = historyEntryKey();
+    if (entry)
+      browser.runtime
+        .sendMessage({ type: "READ_RETURN", entry })
+        .then((value) => {
+          if (live && !interacted.current && value && "category" in value) {
+            remember(value.category);
+            select(value.category);
+          }
+        })
+        .catch(() =>
+          console.debug("[X Bookmark Manager] Return category unavailable"),
+        );
     const changed = (
       changes: Record<string, { newValue?: unknown }>,
       area: string,
     ) => {
       if (area === "local" && changes[libraryKey]) {
-        setRows((changes[libraryKey].newValue ?? []) as ExperimentalBookmark[]);
+        setRows(
+          (changes[libraryKey]?.newValue ?? []) as ExperimentalBookmark[],
+        );
       }
     };
     browser.storage.onChanged.addListener(changed);
@@ -60,36 +77,23 @@ export function BookmarkPageExperiment({
       browser.storage.onChanged.removeListener(changed);
     };
   }, []);
-  useLayoutEffect(() => {
-    if (!feed || selected === "all") return;
-    const previous = feed.style.getPropertyValue("display");
-    const priority = feed.style.getPropertyPriority("display");
-    const originalPage = location.pathname;
-    const scrollY = window.scrollY;
-    feed.style.setProperty("display", "none", "important");
-    return () => {
-      if (
-        feed.style.getPropertyValue("display") !== "none" ||
-        feed.style.getPropertyPriority("display") !== "important"
-      )
-        return;
-      feed.style.setProperty("display", previous, priority);
-      diagnostic("Native feed restored");
-      if (
-        feed.isConnected &&
-        location.pathname === originalPage &&
-        feed.getClientRects().length
-      )
-        window.scrollTo({ top: scrollY, behavior: "instant" });
-    };
-  }, [feed, selected === "all"]);
+  const matches = useMemo(
+    () => getBookmarksByCategory(rows, selected),
+    [rows, selected],
+  );
+  const renderer = useBookmarkRenderer(feed, selected, matches);
   return (
-    <section aria-label="Local test library">
-      <strong>Local test library</strong>
+    <section aria-label="Local bookmarks">
+      <strong>Local bookmarks</strong>
+      <p>
+        Counts include only links saved here. Use X’s Copy link on a bookmark,
+        then choose Categorize.
+      </p>
       <CategoryBar
         rows={rows}
         selected={selected}
         select={(id) => {
+          interacted.current = true;
           remember(id);
           select(id);
         }}
@@ -98,10 +102,10 @@ export function BookmarkPageExperiment({
         onSubmit={(e) => {
           e.preventDefault();
           try {
-            const normalized = normalizePostUrl(url);
+            normalizePostUrl(url);
             setPicker({
               anchor: e.currentTarget.querySelector("button")!,
-              url: normalized,
+              url: url.trim(),
               title,
             });
             setError("");
@@ -151,15 +155,31 @@ export function BookmarkPageExperiment({
       )}
       {selected !== "all" && (
         <>
-          {!feed && <p>Local links appear alongside the native page.</p>}
-          <CategoryFeed
-            rows={getBookmarksByCategory(rows, selected)}
-            move={(postId, categoryId) => {
-              request({ type: "MOVE", postId, categoryId })
-                .then(() => setError(""))
-                .catch((e) => setError(String(e)));
-            }}
-          />
+          {!feed && (
+            <p>
+              Local links appear alongside the native page. X’s feed below is
+              unfiltered.
+            </p>
+          )}
+          {renderer.native && (
+            <p>
+              {renderer.rendered.length} of {matches.length} local references in
+              the loaded fixture feed. Other saved references appear as links.
+            </p>
+          )}
+          {renderer.links.length > 0 && (
+            <p>Saved links · inline preview unavailable</p>
+          )}
+          {(renderer.links.length > 0 || matches.length === 0) && (
+            <CategoryFeed
+              rows={renderer.links}
+              move={(postId, categoryId) => {
+                request({ type: "MOVE", postId, categoryId })
+                  .then(() => setError(""))
+                  .catch((e) => setError(String(e)));
+              }}
+            />
+          )}
         </>
       )}
     </section>

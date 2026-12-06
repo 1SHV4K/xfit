@@ -6,6 +6,8 @@ import {
 import {
   getBookmarksByCategory,
   repository,
+  fixtureRecords,
+  migrateLegacy,
 } from "../apps/extension/src/storage/experimental.repository";
 import type { ExperimentalBookmark } from "../apps/extension/src/types/bookmark";
 import { isBookmarksPage } from "../apps/extension/src/integration/x/routes";
@@ -46,6 +48,7 @@ it("seeds once, persists moves and preserves five IDs across concurrent duplicat
       async (rows) => {
         stored = structuredClone(rows);
       },
+      async () => fixtureRecords(),
     );
   const repo = open();
   const counts = (rows: ExperimentalBookmark[]) =>
@@ -57,12 +60,72 @@ it("seeds once, persists moves and preserves five IDs across concurrent duplicat
   const first = rows[0];
   await Promise.all([
     repo.moveBookmark(first.postId, "ai"),
-    repo.saveBookmark(first.url + "?s=1", "ai"),
+    repo.saveBookmark(first.normalizedUrl + "?s=1", "ai"),
   ]);
   const reopened = await open().getBookmarks();
   expect(counts(reopened)).toEqual([1, 2, 1, 1]);
   expect(reopened[0]).toEqual({ ...first, categoryId: "ai" });
-  await expect(repo.saveBookmark(first.url, "unknown")).rejects.toThrow();
+  await expect(
+    repo.saveBookmark(first.normalizedUrl, "unknown"),
+  ).rejects.toThrow();
   for (const row of rows) await repo.removeBookmark(row.postId);
   expect(await open().getBookmarks()).toEqual([]);
+});
+
+it("starts empty and preserves original permalink, ID and timestamps across moves", async () => {
+  let stored: ExperimentalBookmark[] | undefined;
+  const repo = repository(
+    async () => stored,
+    async (rows) => {
+      stored = rows;
+    },
+  );
+  expect(await repo.getBookmarks()).toEqual([]);
+  const original =
+    "https://www.twitter.com/Test_User/status/1899876543210123456?s=46&t=fixture";
+  const [row] = await repo.saveBookmark(original, "programming");
+  expect(row).toMatchObject({
+    postId: "1899876543210123456",
+    source: "manual",
+    originalUrl: original,
+    normalizedUrl: "https://x.com/Test_User/status/1899876543210123456",
+  });
+  await repo.saveBookmark(row.normalizedUrl, "ai");
+  expect(await repo.moveBookmark(row.postId, null)).toEqual([
+    { ...row, categoryId: null },
+  ]);
+  expect(extractPostId("https://x.com/i/web/status/1899876543210123456")).toBe(
+    row.postId,
+  );
+  expect(() =>
+    extractPostId("https://video.twimg.com/ext_tw_video/1899876543210123456"),
+  ).toThrow();
+});
+
+it("excludes only exact known v1 sample pairs from the copy and leaves the archive intact", () => {
+  const [sample] = fixtureRecords();
+  const old = {
+    url: sample.normalizedUrl,
+    postId: sample.postId,
+    categoryId: "ai",
+    discoveredAt: 5,
+  };
+  const kept = {
+    ...old,
+    url: old.url.replace("/example/", "/OtherUser/"),
+    title: "My title",
+  };
+  const input = [old, kept];
+  expect(migrateLegacy(input)).toEqual([
+    {
+      originalUrl: kept.url,
+      normalizedUrl: kept.url,
+      postId: kept.postId,
+      categoryId: "ai",
+      source: "legacy",
+      discoveredAt: 5,
+      title: "My title",
+    },
+  ]);
+  expect(input).toEqual([old, kept]);
 });

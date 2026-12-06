@@ -333,3 +333,73 @@ Checks under implementation and automated verification describe synthetic browse
 - [ ] Refresh and SPA navigation work.
 
 **PHASE 0 REQUIRES FURTHER VALIDATION**
+
+## Genuine references, exclusive categories and inline rendering
+
+**Authenticated evidence from the tester.** The category interface now survives History feed loading. The tester observed local URL cards, a new tab on Open on X, unavailable example posts, and unrelated native posts still visible beneath category results. Those observations apply to the earlier build. No genuine text, image or video permalink was supplied with this request. Post availability and the corrected build’s behavior on the tester's account remain unverified.
+
+| Finding | Evidence and product consequence |
+|---|---|
+| Invalid example references | The repository seeded every absent library with five synthetic `example/status/…` strings. These were never validated public posts. Only fixture mode now seeds them. Fresh development/production libraries start empty. |
+| Legacy data | On first v2 access, copy valid v1 references, titles, timestamps and assignments except the five exact shipped URL/ID pairs. Preserve v1, even when a sample was moved. A same-ID record with a different stored URL survives. Migration is serialized with writes and an existing empty v2 array stays empty. |
+| New-tab navigation | BookmarkPreview used target=_blank. Normal Open on X activation now uses the same tab. A tab-scoped, one-time session entry remembers the category on supported browser Back navigation. |
+| Native matching | **PASS on synthetic posts only.** The fixture filter displays matching existing articles exactly once, leaves their action handlers intact, reevaluates reused links, hides nonmatches and shows missing local references as cards. No real scroll/virtualization or media playback validation. The live build never runs the native matcher. |
+| Isolated category cards | **PASS on recognized fixture boundaries.** A linked tabpanel or a single immediately following, explicitly named Bookmarks region can be isolated after structural checks. Category selection hides that region and preserves the tabs. The prior mixed display was the intentional no-boundary fallback. A copied screenshot cannot identify the safe live boundary. The fallback labels the native feed unfiltered and leaves it usable. |
+| Official rich embeds | **BLOCKED for the extension context.** X documents eligible public post, photo and video embeds on publisher websites. Protected posts cannot generate embed code, and later deletion or protection can affect embedded media. An extension-compatible end-to-end pathway, CSP, theme, responsive sizing, privacy and genuine video behavior have not been validated. See the official sources in the [decision record](technical-decisions.md#genuine-references-and-rendering). |
+| Uncategorized and history | Counts and Uncategorized refer to recorded local links only. There is no complete inventory of existing native bookmarks. A saved historical link can appear independently as a card; genuine historical text and media cannot currently be rendered independently. |
+| Existing post categorization | The live workflow is X’s Copy link, paste, Categorize and choose. No native bookmark action is replayed. Direct article controls remain unverified. |
+
+**Changed files.** Updated the worker, experimental repository, bookmark model, post URL parser, BookmarkPageExperiment, BookmarkPreview and History feed resolver. Added `src/storage/category-return.ts`, `src/rendering/native-feed-renderer.ts`, `src/rendering/use-bookmark-renderer.ts` and `tests/rendering-browser.mjs`. Extended the existing unit/browser suites, regenerated unpacked bundles and updated the README, decisions and manual guide.
+
+**Executed verification.** Frozen dependency validation passed with `pnpm install --frozen-lockfile --ignore-scripts`. `pnpm typecheck` passed. `pnpm test` passed all 13 cases, including the original 11. `pnpm build:dev`, `pnpm build` and `pnpm --filter extension exec wxt build --mode fixture` produced unpacked MV3 bundles. The exact browser command was `PLAYWRIGHT_BROWSERS_PATH=/tmp/x-bookmark-browsers CHECK_CHROME_UI=1 TEST_BUILD=fixture pnpm test:browser`, repeated with TEST_BUILD=dev and TEST_BUILD=production. All three exercised History, legacy, loading/recovery, current-tab navigation and renderer gating in disposable profiles. Normal builds also exercised an initially empty library with links entered through Categorize. The production manifest requests storage and matches only https://x.com/*. [Manual validation](manual-testing.md#genuine-bookmark-validation)
+
+### Completion checklist for this correction
+
+Implementation and fixture results below refer to the packaged build. Genuine authenticated media checks remain open.
+
+
+### Bookmark integrity
+
+- [x] Cause of invalid experimental post references identified.
+- [x] Synthetic records isolated from genuine libraries.
+- [x] Supplied original post URLs preserved (synthetic permalink tests).
+- [x] Post IDs stored as strings.
+- [ ] Genuine bookmark references persist correctly.
+
+### Native rendering
+
+- [x] Native filtering feasibility investigated.
+- [x] Native feed boundaries evaluated.
+- [x] Lazy-loading limitations documented.
+- [x] Native visibility restored correctly.
+- [x] Safe fallback retained.
+
+### Inline previews
+
+- [x] Official embedding documentation reviewed.
+- [x] Manifest V3 compatibility evaluated.
+- [ ] Genuine text post rendering evaluated.
+- [ ] Genuine image post rendering evaluated.
+- [ ] Genuine video post rendering and playback evaluated.
+- [x] Unavailable inline renderer falls back to a link without an external request. Live post availability is unknown.
+
+### Category experience
+
+- [x] Category switching does not reload X.
+- [x] No automatic new tabs are opened.
+- [x] Exclusive category filtering works or is explicitly documented as unresolved.
+- [x] Existing bookmark categorization evaluated.
+- [x] Uncategorized limitations handled accurately.
+- [x] Previous SPA recovery functionality preserved.
+
+### Verification
+
+- [x] Existing tests pass.
+- [x] New tests pass.
+- [x] TypeScript checks pass.
+- [x] Development and production builds succeed.
+- [x] No unnecessary permissions introduced.
+- [x] Manual testing instructions updated.
+- [x] Actual authenticated validation status documented.
+
+**PHASE 0 REQUIRES FURTHER VALIDATION**

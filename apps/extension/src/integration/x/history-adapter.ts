@@ -87,7 +87,7 @@ export function historyAnchors(
   tab: HTMLElement,
 ) {
   const id = tab.getAttribute("aria-controls");
-  const candidate = id ? document.getElementById(id) : null;
+  const linkedPanel = id ? document.getElementById(id) : null;
   // Placement follows the native tab strip, including its enclosing chrome,
   // regardless of whether X has created a recognizable feed yet.
   const transient =
@@ -116,10 +116,24 @@ export function historyAnchors(
     block.querySelector(transient)
   )
     return null;
+  // A named timeline sibling is a second independently testable boundary.
+  // Restrict this fallback to the immediately following native region.
+  let sibling = block.nextElementSibling;
+  if (sibling?.localName === "x-bookmark-library")
+    sibling = sibling.nextElementSibling;
+  const namedTimeline =
+    sibling instanceof HTMLElement &&
+    sibling.matches('section,[role="region"]') &&
+    /^(timeline:\s*)?bookmarks$/i.test(sibling.ariaLabel?.trim() ?? "")
+      ? sibling
+      : null;
+  const candidate = id ? linkedPanel : namedTimeline;
   const feed =
     candidate &&
     column.contains(candidate) &&
-    candidate.matches('[role="tabpanel"]') &&
+    (id
+      ? candidate.matches('[role="tabpanel"]')
+      : candidate === namedTimeline) &&
     !candidate.closest('[hidden],[aria-hidden="true"]') &&
     !!(
       block.compareDocumentPosition(candidate) &

@@ -1,6 +1,6 @@
 # X Bookmark Manager
 
-Phase 0 is a local-first browser extension experiment for organizing individual post links inside X Bookmarks. The five synthetic links belong to one shared **Local test library** in the browser profile. Counts describe that library only.
+Phase 0 is a local-first browser extension experiment for organizing individual post links inside X Bookmarks. Development and production start with an empty **Local bookmarks** library on a fresh install. Paste an individual permalink copied from X to begin. Counts describe only locally recorded links. Five synthetic examples are seeded only in the fixture library.
 
 ## Getting started
 
@@ -35,3 +35,6 @@ The baseline supports local cards, reassignment and manual link entry. Live DOM 
 The corrected Phase 0 adapter recognizes legacy Bookmarks and the Bookmarks tab of History in synthetic browser tests. Likes and ambiguous History states leave the extension UI unmounted. See [History revalidation and safe diagnostics](docs/manual-testing.md#revalidate-the-history-layout-in-the-existing-chrome-profile) for the signed-in browser check.
 
 To check the reported disappearance after X populates History, follow [Verify the loading-to-feed transition](docs/manual-testing.md#verify-the-loading-to-feed-transition). The development build includes a lifecycle trace. The browser suite reproduces spinner replacement, host removal and repeated timeline rerenders using synthetic documents.
+
+
+On upgrade, the worker copies legacy references into `phase0.library.v2` and excludes the five exact shipped sample URL/ID pairs. The full v1 array remains available for recovery. The fixture build uses `phase0.fixture.v2`. **Open on X** uses the current tab. Production displays local cards, with the native timeline hidden only on recognized boundaries. Native post matching is a fixture experiment. [Genuine-link validation and media checks](docs/manual-testing.md#genuine-bookmark-validation)

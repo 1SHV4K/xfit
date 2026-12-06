@@ -1,3 +1,4 @@
+import { checkRendering } from "./rendering-browser.mjs";
 import { checkLoading } from "./loading-browser.mjs";
 import { checkHistory } from "./history-browser.mjs";
 import assert from "node:assert/strict";
@@ -68,6 +69,24 @@ try {
   const button = (name) => host.getByRole("button", { name, exact: true });
   const native = page.locator("section[aria-label^=Timeline]");
   const dialog = host.getByRole("dialog");
+  if (mode !== "fixture") {
+    await button("Programming (0)").waitFor();
+    const samples = JSON.parse(
+      await readFile("tests/fixtures/sample-bookmarks.json", "utf8"),
+    );
+    for (const sample of samples) {
+      await host.getByLabel("Post link").fill(sample.url);
+      await button("Categorize").click();
+      const label =
+        sample.categoryId === null
+          ? "Keep Uncategorized"
+          : { programming: "Programming", ai: "AI", startups: "Startups" }[
+              sample.categoryId
+            ];
+      await dialog.getByRole("button", { name: label, exact: true }).click();
+      await dialog.waitFor({ state: "detached" });
+    }
+  }
   await button("Programming (2)").click();
   assert.equal(await host.locator("li").count(), 2);
   assert.equal(await native.isVisible(), false);
@@ -184,6 +203,7 @@ try {
   assert.equal(await host.count(), 0);
   await checkHistory(page);
   await checkLoading(page, mode === "dev");
+  await checkRendering(context, page, mode);
   assert.equal(layouts.length > 0, mode === "dev");
   assert.deepEqual(errors, []);
   console.log(
