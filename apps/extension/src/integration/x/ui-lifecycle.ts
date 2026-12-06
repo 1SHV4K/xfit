@@ -7,7 +7,7 @@ import {
 import { diagnostic, diagnosticsEnabled } from "./diagnostics";
 
 interface View {
-  render(feed: HTMLElement | null): void;
+  render(feed: HTMLElement | null, rowsOnly: boolean): void;
   dispose(): void;
 }
 interface Mounted {
@@ -16,6 +16,7 @@ interface Mounted {
   anchor: Element;
   feed: HTMLElement | null;
   context: XPageContext;
+  rowsOnly: boolean;
 }
 
 const hostTag = "x-bookmark-library";
@@ -177,7 +178,14 @@ export function trackPage(
           : context === "history-bookmarks" && next.list && next.selected
             ? historyAnchors(column, next.list, next.selected)
             : null);
-      const summary = [context, !!layout, !!layout?.feed].join("/");
+      const rowsOnly = !!(layout && "rowsOnly" in layout && layout.rowsOnly);
+      const boundaryReason =
+        layout && "reason" in layout
+          ? String(layout.reason)
+          : "feed pending or uncertain";
+      const summary = [context, !!layout, !!layout?.feed, boundaryReason].join(
+        "/",
+      );
       const changed = lastLayout !== summary;
       if (changed) {
         lastLayout = summary;
@@ -185,8 +193,10 @@ export function trackPage(
           "Layout",
           layout
             ? layout.feed
-              ? "anchor and feed available"
-              : "anchor available; feed pending or uncertain"
+              ? rowsOnly
+                ? boundaryReason
+                : "anchor and feed available"
+              : boundaryReason
             : context === "unknown"
               ? "waiting for confirmed tab"
               : context === "history-likes"
@@ -228,9 +238,10 @@ export function trackPage(
       let updated = false;
       if (valid) {
         active.anchor = layout.anchor;
-        if (active.feed !== layout.feed) {
+        if (active.feed !== layout.feed || active.rowsOnly !== rowsOnly) {
           active.feed = layout.feed;
-          active.view.render(layout.feed);
+          active.rowsOnly = rowsOnly;
+          active.view.render(layout.feed, rowsOnly);
           updated = true;
         }
       } else {
@@ -250,13 +261,14 @@ export function trackPage(
           });
           current = {
             view,
+            rowsOnly,
             host,
             anchor: layout.anchor,
             feed: layout.feed,
             context,
           };
           log("Extension host connected", reason);
-          view.render(layout.feed);
+          view.render(layout.feed, rowsOnly);
           log("React root mounted", reason);
           log("Remount succeeded", reason);
           firstMount = false;

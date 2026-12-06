@@ -1,3 +1,4 @@
+import { categoryName } from "../types/category";
 import { historyEntryKey } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
 import { useCallback, useEffect, useRef, useMemo, useState } from "react";
@@ -16,16 +17,19 @@ import { normalizePostUrl } from "../utils/post-url";
 
 export function BookmarkPageExperiment({
   feed,
+  rowsOnly,
   initialCategory,
   remember,
 }: {
   feed: HTMLElement | null;
+  rowsOnly: boolean;
   initialCategory: string | null;
   remember: (id: string | null) => void;
 }) {
   const [rows, setRows] = useState<ExperimentalBookmark[]>([]);
   const [selected, select] = useState<string | null>(initialCategory);
   const interacted = useRef(false);
+  const [manual, setManual] = useState(false);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
   const [picker, setPicker] = useState<{
@@ -81,14 +85,11 @@ export function BookmarkPageExperiment({
     () => getBookmarksByCategory(rows, selected),
     [rows, selected],
   );
-  const renderer = useBookmarkRenderer(feed, selected, matches);
+  const renderer = useBookmarkRenderer(feed, rowsOnly, selected, matches);
   return (
     <section aria-label="Local bookmarks">
       <strong>Local bookmarks</strong>
-      <p>
-        Counts include only links saved here. Use X’s Copy link on a bookmark,
-        then choose Categorize.
-      </p>
+      <p>Counts are local. Public previews use X Publish.</p>
       <CategoryBar
         rows={rows}
         selected={selected}
@@ -98,37 +99,66 @@ export function BookmarkPageExperiment({
           select(id);
         }}
       />
-      <form
-        onSubmit={(e) => {
-          e.preventDefault();
+      <div
+        onDragOver={(event) => {
+          if (event.dataTransfer.types.includes("text/uri-list"))
+            event.preventDefault();
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          const links = event.dataTransfer
+            .getData("text/uri-list")
+            .split(/\r?\n/)
+            .filter((line) => line && !line.startsWith("#"));
           try {
-            normalizePostUrl(url);
-            setPicker({
-              anchor: e.currentTarget.querySelector("button")!,
-              url: url.trim(),
-              title,
-            });
+            if (links.length !== 1) throw new Error("Drop one X post link.");
+            const link = normalizePostUrl(links[0]!);
+            setPicker({ anchor: event.currentTarget, url: link });
             setError("");
-          } catch (e) {
-            setError(String(e));
+          } catch (error) {
+            setError(String(error));
           }
         }}
+        tabIndex={-1}
       >
-        <input
-          aria-label="Post link"
-          placeholder="Paste an X post link"
-          value={url}
-          onChange={(e) => setUrl(e.target.value)}
-        />
-        <input
-          aria-label="Optional title"
-          placeholder="Title (optional)"
-          maxLength={160}
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-        />
-        <button>Categorize</button>
-      </form>
+        Drop a post link here to categorize it
+      </div>
+      <button aria-expanded={manual} onClick={() => setManual(!manual)}>
+        Add by link
+      </button>
+      {manual && (
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            try {
+              normalizePostUrl(url);
+              setPicker({
+                anchor: e.currentTarget.querySelector("button")!,
+                url: url.trim(),
+                title,
+              });
+              setError("");
+            } catch (e) {
+              setError(String(e));
+            }
+          }}
+        >
+          <input
+            aria-label="Post link"
+            placeholder="Paste an X post link"
+            value={url}
+            onChange={(e) => setUrl(e.target.value)}
+          />
+          <input
+            aria-label="Optional title"
+            placeholder="Title (optional)"
+            maxLength={160}
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+          />
+          <button>Categorize</button>
+        </form>
+      )}
       {error && <p role="alert">{error}</p>}
       {picker && (
         <CategoryPicker
@@ -155,11 +185,25 @@ export function BookmarkPageExperiment({
       )}
       {selected !== "all" && (
         <>
+          <h3>
+            {categoryName(selected)} · {matches.length} locally recorded
+          </h3>
           {!feed && (
             <p>
-              Local links appear alongside the native page. X’s feed below is
-              unfiltered.
+              Category view unavailable on this layout. Showing X’s native
+              bookmarks.
             </p>
+          )}
+          {(!feed || !matches.length) && (
+            <button
+              onClick={() => {
+                interacted.current = true;
+                remember("all");
+                select("all");
+              }}
+            >
+              Return to All Bookmarks
+            </button>
           )}
           {renderer.native && (
             <p>
@@ -167,11 +211,9 @@ export function BookmarkPageExperiment({
               the loaded fixture feed. Other saved references appear as links.
             </p>
           )}
-          {renderer.links.length > 0 && (
-            <p>Saved links · inline preview unavailable</p>
-          )}
-          {(renderer.links.length > 0 || matches.length === 0) && (
+          {feed && (renderer.links.length > 0 || matches.length === 0) && (
             <CategoryFeed
+              key={selected ?? "uncategorized"}
               rows={renderer.links}
               move={(postId, categoryId) => {
                 request({ type: "MOVE", postId, categoryId })

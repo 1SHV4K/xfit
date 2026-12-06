@@ -2,14 +2,12 @@
 
 ## Genuine bookmark validation
 
-1. Reload the existing unpacked extension in `chrome://extensions`. Use the same extension ID and profile for migration. Production is `apps/extension/.output/chrome-mv3`. A fresh profile gives zero counts. An upgrade copies prior non-sample references once and keeps the complete v1 key as a recovery copy.
-2. Open [X History](https://x.com/i/history), select the native **Bookmarks** tab and wait for posts and sidebar to finish loading. Check for one **Local bookmarks** bar. Record your starting category counts.
-3. On three genuine bookmarked posts, use X’s native **Share → Copy link**. Choose one text post, one image post and one video post. Paste each link into **Post link**, optionally give it a title, and click **Categorize**. Put text and video in Programming and the image in AI. Choose previously unrecorded posts to make the expected increments +2 and +1.
-4. Open the extension’s service-worker console from its card in `chrome://extensions`. Locally inspect `(await chrome.storage.local.get("phase0.library.v2"))["phase0.library.v2"]`. Compare the string postId with the digits after /status/ in each copied URL. Compare originalUrl with the copied link and normalizedUrl with the clean permalink. Moving a reference should preserve these fields. Keep the private array in your own browser.
-5. Select **Programming**. Confirm the History address and tab count stay fixed. Verify only the two additions appear among your previous local Programming references. Record separately whether the native feed is hidden, or whether the UI reports an unfiltered feed below. The latter means exclusive category rendering is unresolved on this layout.
-6. Record individual outcomes for genuine post text/author, image display, and video display/playback. Production currently displays saved-link cards. Mark those inline outcomes **unsupported** if cards are shown. Native playback under **All Bookmarks** is a separate baseline. A playable video on the destination page does not validate inline category playback.
-7. Choose **Open on X** on one card. Check the address in the same browser tab, confirm no new tab opened, and use Back to return. On supported Chrome history entries the selected category should return. For deleted/protected posts record the destination behavior separately; structural URL validation makes no availability request.
-8. Move one Programming card to AI. Check the two counts and current collection. Select **All Bookmarks**, verify the native feed and controls, switch to **Likes** and confirm the category UI disappears. Return, refresh, and verify the genuine assignments and IDs persist.
+1. Open `chrome://extensions` in the signed-in profile. Reload the existing unpacked production build at `/home/ishvak/Projects/xfit/x-bookmark-manager/apps/extension/.output/chrome-mv3`. Refresh the [History page](https://x.com/i/history) and select native **Bookmarks**. Wait for posts to load. Confirm one category bar survives.
+2. Select a category with zero local records. Check for the empty message, visible native tabs and zero visible native posts. If you see **Category view unavailable**, record a failed isolation check. Select **Return to All Bookmarks** and check the original feed and controls.
+3. Pick three genuine bookmarked posts, one text, one image and one video. Drag each post's timestamp permalink onto **Drop a post link here to categorize it** and choose a category. Alternatively use X's **Share → Copy link**, expand **Add by link**, paste and choose **Categorize**. Assign the text and video to Programming and the image to AI. Record starting counts if the categories already contain records.
+4. Select **Programming**. With an initially empty category, verify exactly two entries. Compare the displayed author and text with each original post. Verify zero unrelated native posts, an unchanged History URL and no automatic new tabs. Try playing the video inline. Record an absent player as a failure. Select AI and check the actual image separately.
+5. Move one Programming post to AI. Verify Programming decreases by one, AI increases by one and the assigned post changes feeds. Choose **Open on X** and return with Back. Check the same tab is used.
+6. Refresh, reopen the category and verify the assignments. Select **All Bookmarks**, then **Likes**. Verify the native timeline and controls work and bookmark UI disappears on Likes. Return to Bookmarks and check for exactly one bar.
 
 For a report, record pass/fail/unsupported separately for lifecycle, IDs, persistence, exclusivity, text, image, video playback and navigation. Describe the layout and sanitize logs. No credentials or library dump are needed.
 
@@ -17,7 +15,7 @@ For a report, record pass/fail/unsupported separately for lifecycle, IDs, persis
 
 1. Open `chrome://extensions`, enable **Developer mode**, find **X Bookmark Manager · Phase 0**, and click **Reload**. Use the same unpacked directory to keep the same extension ID and test library. The corrected production directory is `/home/ishvak/Projects/xfit/x-bookmark-manager/apps/extension/.output/chrome-mv3`. If installing for the first time, choose **Load unpacked** and select that directory.
 2. Refresh the signed-in [X History page](https://x.com/i/history). Select the native **Bookmarks** tab. Look for exactly one **Local bookmarks** immediately below Bookmarks and Likes and above the timeline.
-3. Choose **Programming**. Check the locally assigned cards against the category count (zero before saving links on a fresh install). The History title and native tabs should stay visible. The URL and document should stay the same. If the extension cannot isolate the feed, a message explains that the local links appear alongside it.
+3. Choose **Programming**. Check the locally assigned cards against the category count (zero before saving links on a fresh install). The History title and native tabs should stay visible. The URL and document should stay the same. If the extension cannot isolate the feed, the category view reports unavailability and shows the native page.
 4. Select **All Bookmarks** and verify the original feed, scrolling and post controls. Select Programming again, then click native **Likes**. Confirm the category bar and any picker disappear and that Likes is usable.
 5. Click native **Bookmarks** again. Verify a single category bar, the native feed, and the previous local counts. Repeat the switch. Navigate Home, return to History, and try Back and Forward.
 6. Move one local link and note its ID privately. Refresh the page, reopen its destination category, and verify the assignment. This also works with a user-supplied test permalink through **Categorize**.
@@ -68,3 +66,36 @@ This read-only Console expression returns only structural indicators. Run it dur
   };
 })()
 ```
+
+### Feed boundary diagnostic after loading
+
+After native posts have loaded, select a custom category. In the development build, read the latest **Layout** message in the filtered console for the resolver decision (for example, “posts span ambiguous branches”). Collect the following structural summary in the X tab's Console. It reports only known semantic attributes and counts. The ancestor levels start at the host parent and end before the primary column.
+
+```js
+(() => {
+  const column = document.querySelector('main [data-testid="primaryColumn"]');
+  const host = column?.querySelector('x-bookmark-library');
+  const summary = el => el && ({
+    tag: el.localName, role: el.getAttribute('role'),
+    testId: ['primaryColumn','cellInnerDiv'].includes(el.dataset.testid) ? el.dataset.testid : null,
+    children: el.childElementCount, articles: el.querySelectorAll('article').length,
+    connected: el.isConnected, visible: el.checkVisibility({visibilityProperty:true}) && !!el.getClientRects().length
+  });
+  const levels = [];
+  for (let el=host?.parentElement; el && el!==column; el=el.parentElement) {
+    levels.push({parent:summary(el), followingBranches:[...el.parentElement.children]
+      .filter(other=>other!==el && (el.compareDocumentPosition(other)&Node.DOCUMENT_POSITION_FOLLOWING))
+      .map(summary)});
+  }
+  return {
+    path:location.pathname, column:summary(column), host:summary(host), levels,
+    tabs:[...(column?.querySelectorAll('[role=tablist] [role=tab]')??[])].map(el=>({
+      selected:el.getAttribute('aria-selected'), hasPanel:!!el.getAttribute('aria-controls')
+    })),
+    categoryUnavailable:host?.shadowRoot?.textContent.includes('Category view unavailable'),
+    previews:[...(host?.shadowRoot?.querySelectorAll('[data-preview]')??[])].map(el=>el.dataset.preview)
+  };
+})()
+```
+
+Paste the returned summary and the latest **Layout** reason in this chat if the empty category still shows native posts. The current production capabilities are public text previews and same-tab links. Full widget media and live identity matching are unavailable.

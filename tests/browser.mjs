@@ -1,3 +1,4 @@
+import { checkReportedLayout, checkPreviewQueue } from "./structural-browser.mjs";
 import { checkRendering } from "./rendering-browser.mjs";
 import { checkLoading } from "./loading-browser.mjs";
 import { checkHistory } from "./history-browser.mjs";
@@ -75,6 +76,8 @@ try {
       await readFile("tests/fixtures/sample-bookmarks.json", "utf8"),
     );
     for (const sample of samples) {
+      if (!(await host.getByLabel("Post link").isVisible()))
+        await host.getByRole("button", { name: "Add by link" }).click();
       await host.getByLabel("Post link").fill(sample.url);
       await button("Categorize").click();
       const label =
@@ -128,7 +131,7 @@ try {
       dark ? "rgb(255, 255, 255)" : "rgb(23, 23, 23)",
     );
     assert.equal(
-      await button("Categorize").evaluate(
+      await button("Add by link").evaluate(
         (el) => getComputedStyle(el).fontStyle,
       ),
       "normal",
@@ -136,6 +139,8 @@ try {
   }
   await page.setViewportSize({ width: 380, height: 420 });
   const open = async () => {
+    if (!(await host.getByLabel("Post link").isVisible()))
+      await button("Add by link").click();
     await host
       .getByLabel("Post link")
       .fill("https://x.com/example/status/888?ref=test");
@@ -196,7 +201,9 @@ try {
     .evaluate((el) => el.append(document.createElement("span")));
   await button("AI (4)").click();
   await host
-    .getByText("Local links appear alongside the native page.")
+    .getByText(
+      "Category view unavailable on this layout. Showing X’s native bookmarks.",
+    )
     .waitFor();
   await page.goto("https://x.com/i/bookmarks?unsupported");
   await page.getByText("Native post").waitFor();
@@ -204,6 +211,8 @@ try {
   await checkHistory(page);
   await checkLoading(page, mode === "dev");
   await checkRendering(context, page, mode);
+  await checkReportedLayout(page);
+  await checkPreviewQueue(page);
   assert.equal(layouts.length > 0, mode === "dev");
   assert.deepEqual(errors, []);
   console.log(

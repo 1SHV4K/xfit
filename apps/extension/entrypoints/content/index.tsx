@@ -23,11 +23,12 @@ export default defineContentScript({
             diagnostic("Runtime error", { stage: "React render" }),
         });
         return {
-          render: (feed) =>
+          render: (feed, rowsOnly) =>
             flushSync(() =>
               root.render(
                 <BookmarkPageExperiment
                   feed={feed}
+                  rowsOnly={rowsOnly}
                   initialCategory={initialCategory}
                   remember={remember}
                 />,

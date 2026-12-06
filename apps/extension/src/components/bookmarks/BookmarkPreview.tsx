@@ -2,12 +2,20 @@ import { browser } from "wxt/browser";
 import { historyEntryKey } from "../../storage/category-return";
 import type { ExperimentalBookmark } from "../../types/bookmark";
 import { categoryName } from "../../types/category";
-export function BookmarkPreview({ row }: { row: ExperimentalBookmark }) {
+export function BookmarkPreview({
+  row,
+  published = false,
+}: {
+  row: ExperimentalBookmark;
+  published?: boolean;
+}) {
   return (
     <>
-      <strong>{row.title ?? categoryName(row.categoryId)}</strong>
+      {(row.title || !published) && (
+        <strong>{row.title ?? categoryName(row.categoryId)}</strong>
+      )}
       {row.title && <span> · {categoryName(row.categoryId)}</span>}
-      <p>{row.normalizedUrl}</p>
+      {!published && <p>{row.normalizedUrl}</p>}
       <a
         href={row.normalizedUrl}
         onClick={(event) => {

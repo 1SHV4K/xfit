@@ -39,7 +39,9 @@ export async function checkLoading(page, development) {
     );
     await cards.click();
     await host
-      .getByText("Local links appear alongside the native page.")
+      .getByText(
+        "Category view unavailable on this layout. Showing X’s native bookmarks.",
+      )
       .waitFor();
 
     // Associate a real fixture panel after the fallback has rendered.
@@ -51,6 +53,8 @@ export async function checkLoading(page, development) {
     const feed = page.locator("#bookmarks");
     await feed.waitFor({ state: "hidden" });
     assert.ok(await original.evaluate((el) => el.isConnected));
+    if (!(await host.getByLabel("Post link").isVisible()))
+      await host.getByRole("button", { name: "Add by link" }).click();
     await host.getByLabel("Post link").fill("https://x.com/example/status/222");
     await host.getByRole("button", { name: "Categorize", exact: true }).click();
     await host.getByRole("dialog").waitFor();

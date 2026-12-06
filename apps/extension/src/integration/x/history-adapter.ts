@@ -1,3 +1,4 @@
+import { resolveFeedBoundary } from "./feed-boundary-resolver";
 // Provisional ARIA layouts exercised by the synthetic History fixture.
 import { selectors } from "./selectors";
 import { isBookmarksPage, isHistoryPage } from "./routes";
@@ -116,35 +117,18 @@ export function historyAnchors(
     block.querySelector(transient)
   )
     return null;
-  // A named timeline sibling is a second independently testable boundary.
-  // Restrict this fallback to the immediately following native region.
-  let sibling = block.nextElementSibling;
-  if (sibling?.localName === "x-bookmark-library")
-    sibling = sibling.nextElementSibling;
-  const namedTimeline =
-    sibling instanceof HTMLElement &&
-    sibling.matches('section,[role="region"]') &&
-    /^(timeline:\s*)?bookmarks$/i.test(sibling.ariaLabel?.trim() ?? "")
-      ? sibling
-      : null;
-  const candidate = id ? linkedPanel : namedTimeline;
-  const feed =
-    candidate &&
-    column.contains(candidate) &&
-    (id
-      ? candidate.matches('[role="tabpanel"]')
-      : candidate === namedTimeline) &&
-    !candidate.closest('[hidden],[aria-hidden="true"]') &&
-    !!(
-      block.compareDocumentPosition(candidate) &
-      Node.DOCUMENT_POSITION_FOLLOWING
-    ) &&
-    candidate.querySelector("article") &&
-    !candidate.querySelector(
-      selectors.surroundingControls +
-        ',header,[role="tablist"],[role="tabpanel"],aside,footer',
-    )
-      ? candidate
-      : null;
-  return { parent, anchor: block, before: block.nextElementSibling, feed };
+  const { feed, reason, rowsOnly } = resolveFeedBoundary(
+    column,
+    block,
+    id,
+    linkedPanel,
+  );
+  return {
+    parent,
+    anchor: block,
+    before: block.nextElementSibling,
+    feed,
+    reason,
+    rowsOnly,
+  };
 }

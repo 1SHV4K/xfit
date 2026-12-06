@@ -1,5 +1,15 @@
 # Technical decisions
 
+## Categorized feed decisions
+
+The History resolver runs only after confirming the selected native Bookmarks tab. It requires either a semantic feed boundary or a following branch outside the navigation wrapper containing all active article rows. It rejects branches containing navigation controls. For the structural case it hides individual articles, observes replacements and restores the display value and priority it owns. Virtualized cell spacers can remain visible. If isolation fails the UI displays an availability message and restores native browsing.
+
+Production reads an explicitly supplied permalink, deduplicates by string post ID, and loads the public publisher blockquote. It checks the returned ID, rebuilds text, paragraphs, line breaks and HTTPS links, and keeps the result only in memory. Each load omits credentials and times out after 12 seconds. The category queue admits four at a time with two concurrent requests and aborts obsolete work. Only the fixture build uses native identity matching. The shipped manifest grants storage and the X-only content script match.
+
+The test-only sandbox can execute the official widget script with an opaque origin and no extension API. A source-checked, token-correlated message can report a fixed result code. It cannot invoke a privileged command. Live tests failed to display a rich widget. Remote script execution stays out of the production build. A user-dropped permalink opens the same local category picker as the keyboard-accessible form. Automatic save detection and per-row native controls have no validated production identity or save-confirmation contract.
+
+## Earlier proof-of-concept decisions
+
 | Decision | Reason | Validation before release |
 |---|---|---|
 | Insert one sibling under a positively identified Bookmarks column. Keep the React root inside a shadow tree. | Site-owned nodes keep their parents and handlers. Style isolation can be tested independently. | Check English and localized headings, search, fixed headers and theme changes on authenticated X. |

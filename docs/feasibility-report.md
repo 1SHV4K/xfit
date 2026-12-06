@@ -2,6 +2,57 @@
 
 **PHASE 0 REQUIRES FURTHER VALIDATION** · 6 December 2026
 
+## Categorized feed validation
+
+The authenticated structural diagnostic showed three articles in a visible primary column with one child. The extension host ended a visible, three-child navigation wrapper with zero articles. Neither native tab linked a panel. Both legacy resolver paths therefore returned no feed. The prior fallback displayed local results above the full timeline. The diagnostic does not identify the exact article ancestors. At runtime the new resolver checks for a separate following branch that contains every active article before hiding individual rows. A browser fixture reproduces the supplied counts and placement, then replaces one article and verifies all three are restored.
+
+### Public post results
+
+The official public oEmbed service returned each requested post and its author. In a disposable Chromium profile, the production build rendered these live responses in a synthetic History shell. The shell supplies only placement. All preview data came from X Publish.
+
+| Public reference | Author and text visible | Actual inline media |
+|---|---|---|
+| [jack, text](https://x.com/jack/status/20) | Yes | Text post |
+| [NASA, image](https://x.com/NASA/status/1546621144358391808) | Yes | Image absent |
+| [SpaceX, video](https://x.com/SpaceX/status/1845442658397049011) | Yes | Player absent, playback unavailable |
+
+All three quotes fit the 380-pixel viewport and inherited white text on a dark background. Opening the category created zero tabs. The packaged sandbox probe exercised official widget markup in light mode and the widget factory in dark mode for each post. Light mode reported initialization with no visible content. Dark mode reported widget unavailable. Chrome blocked a widget JavaScript URL under the sandbox script policy and rejected a widget request from opaque origin `null` under CORS. The sandbox lacked extension API access and all six widget cases kept one tab. The signed-out History navigation did not load within the probe deadline. Placement and presentation on authenticated X remain unverified.
+
+### Completion gate
+
+| Requirement | Evidence and status |
+|---|---|
+| Genuine references and inline text | Public endpoint and production text renderer verified for three posts. Authenticated placement pending. |
+| Image, video, user-initiated inline playback | Failed. The shipped renderer displays publisher text and links only. |
+| Category queue and per-post failure | Implemented. Unit tests cover ordering, deduplication, bounded concurrency, cancellation and error isolation. |
+| Exclusive category, empty state, native restoration, Likes isolation, same-document switching | Browser fixtures cover these behaviors including the reported structural layout. Authenticated revalidation pending. |
+| Persistence, direct assignment, moving, same-tab opening, sample isolation | Browser and repository tests. Explicit drag/drop and manual assignment supported. Historical bookmarks require individual user-provided references. |
+| Supported native filtering | Fixture-only. No supported production post enumeration, rendering or save-confirmation interface established. |
+| Cost, permissions and policies | No paid dependency. Production uses packaged code, storage permission and an X-only match. Public publisher integration is provisional for distribution. |
+| Build and manual testing | Development, production and fixture builds exercised. Authenticated test and actual video playback remain open. |
+
+X documents the public publisher workflow. Its help and developer policies do not establish a supported mechanism to instantiate private native post components from a stored ID. The sandbox test establishes technical isolation, not Chrome Web Store or X approval. For full media, the product needs a supported rich rendering surface compatible with these restrictions, or a revised requirement accepting publisher text with same-tab media viewing. [X Publish](https://publish.x.com/) · [X embedding help](https://help.x.com/en/using-x/how-to-embed-a-post) · [X terms](https://x.com/en/tos) · [Developer policy](https://docs.x.com/developer-terms/policy) · [Chrome MV3 requirements](https://developer.chrome.com/docs/webstore/program-policies/mv3-requirements) · [Chrome extension security](https://developer.chrome.com/docs/extensions/develop/migrate/improve-security)
+
+### Reproduction
+
+From the repository root run the following with an extension-capable Chromium installed for Playwright. Set `PLAYWRIGHT_BROWSERS_PATH` to the installation directory if required. The last two programs contact public services using a fresh profile. Inspect the per-post outputs to distinguish content from frame initialization.
+
+```sh
+pnpm install --frozen-lockfile --ignore-scripts
+pnpm typecheck
+pnpm test
+pnpm build:dev
+pnpm build
+pnpm --filter extension exec wxt build --mode fixture
+CHECK_CHROME_UI=1 TEST_BUILD=dev pnpm test:browser
+CHECK_CHROME_UI=1 TEST_BUILD=production pnpm test:browser
+CHECK_CHROME_UI=1 TEST_BUILD=fixture pnpm test:browser
+node tests/public-preview.mjs
+node tests/public-embed.mjs
+```
+
+The following sections record earlier proof-of-concept results.
+
 ## A. Implementation
 
 A loadable MV3 extension adds a scoped React category bar to a recognized Bookmarks layout, presents local reference cards, and restores the native feed on exit. Users paste individual links and choose a mock category. A separately built fixture experiment connects a mock bookmark button to the same picker. No authenticated X tab was available in the connected browser inventory. All browser behavior below was measured on synthetic HTML.

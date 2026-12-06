@@ -1,10 +1,13 @@
-import { useLayoutEffect, useState } from "react";
+import { resolveRenderer } from "./renderer-resolver";
+import { FeedVisibilityController } from "../integration/x/feed-visibility-controller";
+import { useMemo, useLayoutEffect, useState } from "react";
 import type { ExperimentalBookmark } from "../types/bookmark";
 import { diagnostic } from "../integration/x/diagnostics";
-import { filterFixtureFeed, hideElement } from "./native-feed-renderer";
+import { filterFixtureFeed } from "./native-feed-renderer";
 
 export function useBookmarkRenderer(
   feed: HTMLElement | null,
+  rowsOnly: boolean,
   selected: string | null,
   rows: ExperimentalBookmark[],
 ) {
@@ -27,9 +30,10 @@ export function useBookmarkRenderer(
     if (!feed || !hideFeed) return;
     const path = location.pathname;
     const scrollY = window.scrollY;
-    const restore = hideElement(feed);
+    const controller = new FeedVisibilityController();
+    controller.showCategoryFeed(feed, rowsOnly);
     return () => {
-      restore();
+      controller.restoreNativeVisibility();
       diagnostic("Native feed restored");
       if (
         feed.isConnected &&
@@ -38,11 +42,21 @@ export function useBookmarkRenderer(
       )
         window.scrollTo({ top: scrollY, behavior: "instant" });
     };
-  }, [feed, hideFeed]);
-  const rendered = native ? visible : [];
-  return {
-    native,
-    rendered,
-    links: rows.filter((row) => !rendered.includes(row.postId)),
-  };
+  }, [feed, hideFeed, rowsOnly]);
+  const missing = useMemo(
+    () =>
+      rows.filter(
+        (row) =>
+          resolveRenderer(
+            {
+              exclusiveFeed: !!feed,
+              nativeFiltering: native,
+              officialEmbedding: true,
+            },
+            visible.includes(row.postId),
+          ) === "published-markup",
+      ),
+    [rows, visible, native, feed],
+  );
+  return { native, rendered: native ? visible : [], links: missing };
 }

@@ -24,6 +24,8 @@ export async function checkHistory(page) {
   await host.getByRole("button", { name: "All Bookmarks" }).click();
   assert.equal(await feed.isVisible(), true);
   await cards.click();
+  if (!(await host.getByLabel("Post link").isVisible()))
+    await host.getByRole("button", { name: "Add by link" }).click();
   await host.getByLabel("Post link").fill("https://x.com/example/status/222");
   await host.getByRole("button", { name: "Categorize", exact: true }).click();
   await host.getByRole("dialog").waitFor();
@@ -79,7 +81,9 @@ export async function checkHistory(page) {
   assert.ok(await previousHost.evaluate((el) => el.isConnected));
   await host.getByRole("button", { name: "AI (4)" }).click();
   await host
-    .getByText("Local links appear alongside the native page.")
+    .getByText(
+      "Category view unavailable on this layout. Showing X’s native bookmarks.",
+    )
     .waitFor();
   assert.ok(await feed.isVisible());
   await page.getByRole("button", { name: "Home" }).click();
