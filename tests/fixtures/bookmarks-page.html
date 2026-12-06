@@ -1,0 +1,17 @@
+<!doctype html><meta charset="utf-8"><title>Bookmarks fixture</title>
+<style>body{color:#171717;background:white}body.dark{color:white;background:#151515;color-scheme:dark}main{max-width:620px}button{font:italic 26px serif}</style>
+<nav><button onclick="history.pushState({},'', '/home')">Home</button>
+<button onclick="history.pushState({},'', '/i/bookmarks')">Bookmarks</button></nav>
+<main><div data-testid="primaryColumn"><header><h2>Bookmarks</h2></header>
+<input aria-label="Search bookmarks"><section aria-label="Timeline: Bookmarks" style="display:grid">
+<article><a data-post href="https://x.com/example/status/777">Sample post</a>
+<button data-mock-bookmark aria-pressed="false">Bookmark post</button></article></section></div></main>
+<script>
+document.addEventListener('click', event => {
+  const button = event.target.closest('[data-mock-bookmark]');
+  if (!button || button.dataset.fail) return;
+  const saved = button.getAttribute('aria-pressed') !== 'true';
+  button.setAttribute('aria-pressed',String(saved));
+  if (saved) button.dispatchEvent(new Event('fixture-save-confirmed',{bubbles:true}));
+});
+</script>

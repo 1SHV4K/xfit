@@ -1,0 +1,24 @@
+{
+  "name": "extension",
+  "private": true,
+  "version": "0.0.1",
+  "type": "module",
+  "scripts": {
+    "dev": "wxt",
+    "build": "wxt build",
+    "build:dev": "wxt build --mode development",
+    "typecheck": "wxt prepare && tsc --noEmit"
+  },
+  "dependencies": {
+    "react": "latest",
+    "react-dom": "latest",
+    "@floating-ui/dom": "latest"
+  },
+  "devDependencies": {
+    "wxt": "latest",
+    "@wxt-dev/module-react": "latest",
+    "typescript": "~5.9.3",
+    "@types/react": "latest",
+    "@types/react-dom": "latest"
+  }
+}

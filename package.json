@@ -1,0 +1,17 @@
+{
+  "name": "x-bookmark-manager",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "scripts": {
+    "dev": "pnpm --filter extension dev",
+    "build": "pnpm --filter extension build",
+    "build:dev": "pnpm --filter extension build:dev",
+    "typecheck": "pnpm --filter extension typecheck",
+    "test": "vitest run",
+    "test:browser": "node tests/browser.mjs"
+  },
+  "devDependencies": {
+    "vitest": "latest",
+    "playwright-core": "latest"
+  }
+}

@@ -1,0 +1,70 @@
+:host {
+  display: block;
+  font:
+    15px/1.45 system-ui,
+    sans-serif;
+  color: inherit;
+}
+section {
+  padding: 14px 16px;
+  border-block: 1px solid color-mix(in srgb, currentColor 22%, transparent);
+}
+.bar,
+form {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-top: 10px;
+}
+button,
+input,
+select {
+  font: inherit;
+  color: inherit;
+  background: transparent;
+  border: 1px solid color-mix(in srgb, currentColor 38%, transparent);
+  border-radius: 8px;
+  padding: 5px 10px;
+}
+button {
+  cursor: pointer;
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+button[aria-pressed="true"] {
+  color: white;
+  background: #11558a;
+}
+a {
+  color: inherit;
+  margin-inline-end: 16px;
+}
+ul {
+  list-style: none;
+  padding: 0;
+}
+li {
+  border-top: 1px solid color-mix(in srgb, currentColor 24%, transparent);
+  padding: 12px 0;
+  overflow-wrap: anywhere;
+}
+.picker {
+  position: fixed;
+  visibility: hidden;
+  z-index: 2147483647;
+  display: grid;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 12px;
+  background: Canvas;
+  color: CanvasText;
+  box-shadow: 0 3px 24px #7777;
+  max-height: calc(100vh - 16px);
+  overflow: auto;
+}
+select {
+  background: Canvas;
+  color: CanvasText;
+}

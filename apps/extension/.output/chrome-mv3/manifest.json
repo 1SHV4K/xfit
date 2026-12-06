@@ -1,0 +1,1 @@
+{"manifest_version":3,"name":"X Bookmark Manager · Phase 0","version":"0.0.1","permissions":["storage"],"background":{"service_worker":"background.js"},"content_scripts":[{"matches":["https://x.com/*"],"js":["content-scripts/content.js"]}]}
