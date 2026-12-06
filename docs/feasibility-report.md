@@ -2,6 +2,8 @@
 
 **PHASE 0 REQUIRES FURTHER VALIDATION** · 6 December 2026
 
+The [latest inline media results](#inline-media-revalidation) cover successful genuine image and video playback tests on ordinary and isolated web origins, the public X framing restriction, and the current completion gate.
+
 ## Categorized feed validation
 
 The authenticated structural diagnostic showed three articles in a visible primary column with one child. The extension host ended a visible, three-child navigation wrapper with zero articles. Neither native tab linked a panel. Both legacy resolver paths therefore returned no feed. The prior fallback displayed local results above the full timeline. The diagnostic does not identify the exact article ancestors. At runtime the new resolver checks for a separate following branch that contains every active article before hiding individual rows. A browser fixture reproduces the supplied counts and placement, then replaces one article and verifies all three are restored.
@@ -454,3 +456,31 @@ Implementation and fixture results below refer to the packaged build. Genuine au
 - [x] Actual authenticated validation status documented.
 
 **PHASE 0 REQUIRES FURTHER VALIDATION**
+
+## Inline media revalidation
+
+**The rich widget works on the web. Its placement in authenticated X History remains unverified.** On 6 December 2026, three public publisher responses still contained their expected authors and text. In Chromium, the normal webpage rendered the jack text post, NASA's decoded photo, and SpaceX's video. In both light markup mode and dark factory mode a Play click succeeded and the video reported an unpaused clock beyond 0.2 seconds. All six widgets fit their column and kept one tab. One light video run recorded an aborted audio-segment request while video playback continued. Audio quality and full-length playback were not measured.
+
+The harness supplied local HTML and JS at an HTTPS test origin. Publisher traffic used the live network. A second run used a real loopback HTTP server for the webpage assets and reproduced the media results. The external renderer then ran on a separate HTTPS test origin under a controlled X-origin shell, with its actual response policies. Its three frames measured 364 × 245 (text), 550 × 917 (photo), and 364 × 468 (video) pixels. The nested video played after a click. No account, cloud project or deployment was created.
+
+**Target-page restriction.** An ordinary signed-out HTTP GET to X History ended on `/i/jf/onboarding/web`. Its enforced `frame-src` allows specific X and partner hosts, including `https://platform.twitter.com` and `https://platform.x.com`. It does not permit a developer-owned Pages origin. The public X homepage supplied the same restriction. Chromium navigation to History, onboarding and the homepage failed with `net::ERR_HTTP_RESPONSE_CODE_FAILURE` before it could attempt frame placement. There was no authenticated document in the test profile. A separate child site's `frame-ancestors` policy cannot grant it entry into the X parent. A third-party script's internal iframe URL is not evidence of a documented standalone integration.
+
+| Renderer | Text | Photo | Player | Playback | Inside X History | Policy and browser security | Cost and coverage |
+|---|---|---|---|---|---|---|---|
+| Static oEmbed | Yes | Absent | Absent | Unavailable | Production mechanism, live data tested in a synthetic History shell | Script-free publisher markup, transient data; public-reference display remains provisional | No paid API; available public references individually |
+| Ordinary webpage widget | Yes | Yes | Yes | Yes | Separate webpage | Documented publisher flow, normal origin, official script | No paid API; individually accessible public posts |
+| Packaged sandbox widget | Absent | Absent | Absent | Unavailable | Failed before placement | Script loaded. Sandbox CSP rejected a JavaScript URL, nested opaque-origin request failed CORS | No paid API; no working rich coverage |
+| Isolated HTTPS widget | Yes | Yes | Yes | Yes | Controlled parent passed. Public X policy excludes the proposed host; signed-in placement pending | Strict request/source checks, bounded sizing, distinct origin, no extension API. External hosting would disclose network metadata | No paid API; static hosting subject to provider limits; individual public posts |
+| Native filtering | Fixture text and actions passed | Unverified | Unverified | Unverified | Experimental for already loaded fixture cells | No validated production identity contract or supported retrieval of missing rows | No paid API; loaded cells only |
+| Same-tab link | On destination | On destination if available | Destination-dependent | Inline unavailable | User navigates from category | Ordinary permalink navigation | No paid API; recorded references, subject to X access |
+
+### Completion checklist
+
+- **Verified in browser experiments:** ordinary webpage baseline, diagnosed sandbox failure, genuine public text and image, actual player and clicked playback, responsive frame sizing, no automatic tabs, error handling, request correlation, timeout, cancellation and removal of the video frame.
+- **Verified with fixtures and repository tests:** empty and assigned categories, late unrelated rows, native restoration and replacement, surviving controls, moving records, persistence, Likes cleanup, one host, stable document during switching, same-tab opening and queue limits. Existing production native isolation still requires a signed-in check.
+- **Verified build and security scope:** frozen install, TypeScript, 19 unit tests, existing dev/fixture/production browser suites, new deterministic frame suite, live widget runs and all three builds. Inspected production MV3 manifest grants storage and matches only HTTPS x.com. Privileged business logic remains packaged. Experiments used standard browser policies and the official widget, with no paid API, media proxy, media storage, or direct requests to private X APIs.
+- **Open:** inline rich rendering on an actual authenticated X document, authenticated native playback/filtering, full historical coverage, and distribution review for any external renderer. Existing text previews and navigation remain the production behavior.
+
+**Product decision.** To guarantee rich media for individually recorded public posts with this architecture, allow a user-selected viewing surface outside the existing X document, or obtain a supported rich integration permitted by X History. Restricting a native approach to already loaded posts would also narrow historical coverage and would still require live validation.
+
+[Ordinary webpage](../experiments/web-renderer/README.md) · [Static build](../apps/embed-renderer/) · [Reproduction, signed-in check and deployment instructions](manual-testing.md#reproduce-the-media-experiments)

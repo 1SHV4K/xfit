@@ -38,3 +38,7 @@ To check the reported disappearance after X populates History, follow [Verify th
 
 
 On upgrade, the worker copies legacy references into `phase0.library.v2` and excludes the five exact shipped sample URL/ID pairs. The full v1 array remains available for recovery. The fixture build uses `phase0.fixture.v2`. **Open on X** uses the current tab. Production displays publisher text and attribution where available, and a per-post status on retrieval failure. Exclusive categories require a recognized feed boundary. Native post matching is a fixture experiment. [Genuine-link validation and media checks](docs/manual-testing.md#genuine-bookmark-validation)
+
+## Inline media experiment
+
+The official widget rendered genuine media on an ordinary webpage and in an isolated renderer under a controlled parent. The public X document's frame policy excludes a separate Cloudflare Pages origin. Production therefore continues to use its existing publisher text preview and same-tab media link. The isolated renderer is an undeployed static experiment. [Results and renderer decision matrix](docs/feasibility-report.md#inline-media-revalidation) · [Reproduction and deployment instructions](docs/manual-testing.md#reproduce-the-media-experiments)

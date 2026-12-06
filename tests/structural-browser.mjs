@@ -35,8 +35,15 @@ export async function checkReportedLayout(page) {
     el.replaceWith(next);
   });
   await rows.first().waitFor({ state: "hidden" });
+  await page.locator("#bookmarks").evaluate((panel) => {
+    const extra = document.createElement("article");
+    extra.textContent = "New unrelated bookmark";
+    panel.append(extra);
+  });
+  await rows.last().waitFor({ state: "hidden" });
+  assert.equal(await rows.count(), 4);
   await host.getByRole("button", { name: "Return to All Bookmarks" }).click();
-  assert.equal(await page.locator("#bookmarks article:visible").count(), 3);
+  assert.equal(await page.locator("#bookmarks article:visible").count(), 4);
   await host.getByText("Drop a post link here").evaluate((el) => {
     const dataTransfer = new DataTransfer();
     dataTransfer.setData("text/uri-list", "https://x.com/example/status/987");

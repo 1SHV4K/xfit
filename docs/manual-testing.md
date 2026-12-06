@@ -99,3 +99,18 @@ After native posts have loaded, select a custom category. In the development bui
 ```
 
 Paste the returned summary and the latest **Layout** reason in this chat if the empty category still shows native posts. The current production capabilities are public text previews and same-tab links. Full widget media and live identity matching are unavailable.
+
+## Reproduce the media experiments
+
+1. From the repository root, run `pnpm install --frozen-lockfile --ignore-scripts` and `pnpm exec playwright-core install chromium --no-shell`. With an existing browser installation set `PLAYWRIGHT_BROWSERS_PATH` to its directory. Run `pnpm build` before the packaged sandbox or publisher test.
+2. Run `node tests/web-renderer.mjs`. Check all three public posts in light/markup and dark/factory modes. Repeat interactively with the [ordinary webpage instructions](../experiments/web-renderer/README.md). Confirm the NASA photo resolves and the SpaceX video clock advances after clicking Play.
+3. Run `node tests/https-frame.mjs` for deterministic protocol lifecycle checks and `LIVE_MEDIA=1 node tests/https-frame.mjs` for real nested widgets. The parent is a synthetic History document. Its permitted external frame uses the static renderer files and response headers. Record the video click, positive playback time, frame width and number of tabs separately.
+4. Run `POST_KIND=text node tests/public-embed.mjs` for the opaque sandbox diagnostic. Run `node tests/public-frame-policy.mjs` for a signed-out attempt on the real X page. The latter prints a navigation failure if the browser cannot load a live document. It sends no bookmark to the candidate renderer.
+5. For the authenticated check, reload the existing unpacked production build and refresh History. Use the **Genuine bookmark validation** steps above. In DevTools → Network, select the final History **document** after refresh and inspect only its enforced **Content-Security-Policy** response header. Check whether `frame-src` permits the proposed renderer origin (or its effective fallback if absent). Record allowed/blocked, route and whether native isolation passed. The production build still uses text previews. A playable native post in All Bookmarks is a separate result.
+6. For a manual failure report, share only the first failing step, the relevant directive and the result of clicking Play. Authentication, raw request headers and private post URLs stay in your browser.
+
+### Static Pages build and deployment
+
+The five files in `apps/embed-renderer/` are the deployable build. They use plain HTML, CSS and JavaScript modules. There is no compile command. The root document waits for an allowed parent message, so directly opening it leaves the post area empty.
+
+Deployment was not performed. If deployment is later authorized, open Cloudflare's **Workers & Pages**, choose **Create application → Pages → Drag and drop your files**, name the project, upload the **contents of apps/embed-renderer** with `index.html` and `_headers` at the root, then select **Deploy site**. Verify the root response serves the supplied CSP and the module responses have JavaScript MIME types. Uploading these assets cannot grant permission in X's parent policy. [Cloudflare Pages Direct Upload](https://developers.cloudflare.com/pages/get-started/direct-upload/)

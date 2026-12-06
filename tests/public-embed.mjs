@@ -41,6 +41,27 @@ try {
     console.log("Testing", kind);
     const page = context.pages()[0] ?? (await context.newPage());
     const issues = new Set();
+    page.on("response", (r) => {
+      if (new URL(r.url()).pathname === "/widgets.js")
+        console.log("Official script", r.status());
+    });
+    page.on("console", (m) => {
+      if (
+        m.type() === "error" &&
+        /CORS|Content Security Policy/.test(m.text())
+      ) {
+        const url = m.location().url;
+        console.log(
+          "Widget diagnostic",
+          url ? new URL(url).pathname : "(unknown source)",
+          m
+            .text()
+            .replace(/\?[^ '"]+/g, "")
+            .slice(0, 480),
+        );
+      }
+    });
+
     page.on("console", (msg) => {
       if (msg.type() === "error")
         issues.add(
