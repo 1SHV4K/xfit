@@ -1,3 +1,5 @@
+import { NativeCategorizeButton } from "../components/bookmarks/NativeCategorizeButton";
+import { primaryPermalink } from "../rendering/native-category";
 import { categoryName } from "../types/category";
 import { historyEntryKey } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
@@ -28,6 +30,10 @@ export function BookmarkPageExperiment({
 }) {
   const [rows, setRows] = useState<ExperimentalBookmark[]>([]);
   const [selected, select] = useState<string | null>(initialCategory);
+  const [libraryReady, setLibraryReady] = useState(false);
+  const [experimental, setExperimental] = useState(false);
+  const [preview, setPreview] = useState(false);
+  const [picking, setPicking] = useState(false);
   const interacted = useRef(false);
   const [manual, setManual] = useState(false);
   const [title, setTitle] = useState("");
@@ -36,11 +42,16 @@ export function BookmarkPageExperiment({
     anchor: HTMLElement;
     url: string;
     title?: string;
+    timestamp?: HTMLAnchorElement;
   } | null>(null);
   const [error, setError] = useState("");
   const close = useCallback(() => setPicker(null), []);
   useEffect(() => {
     let live = true;
+    browser.storage.local.get("phase0.nativeValidation").then((value) => {
+      if (live && location.pathname === "/i/history")
+        setExperimental(value["phase0.nativeValidation"] === true);
+    });
     const entry = historyEntryKey();
     if (entry)
       browser.runtime
@@ -59,6 +70,7 @@ export function BookmarkPageExperiment({
       area: string,
     ) => {
       if (area === "local" && changes[libraryKey]) {
+        setLibraryReady(true);
         setRows(
           (changes[libraryKey]?.newValue ?? []) as ExperimentalBookmark[],
         );
@@ -67,7 +79,10 @@ export function BookmarkPageExperiment({
     browser.storage.onChanged.addListener(changed);
     request({ type: "LIST" })
       .then((result) => {
-        if (live) setRows(result);
+        if (live) {
+          setRows(result);
+          setLibraryReady(true);
+        }
       })
       .catch((e) => {
         if (live) setError(String(e));
@@ -85,9 +100,35 @@ export function BookmarkPageExperiment({
     () => getBookmarksByCategory(rows, selected),
     [rows, selected],
   );
-  const renderer = useBookmarkRenderer(feed, rowsOnly, selected, matches);
+  const renderer = useBookmarkRenderer(
+    feed,
+    rowsOnly,
+    libraryReady ? selected : "all",
+    matches,
+    experimental && !preview,
+  );
+  useEffect(() => {
+    if (!picking || !feed || selected !== "all") return;
+    const choose = (event: MouseEvent) => {
+      const anchor =
+        event.target instanceof Element ? event.target.closest("a") : null;
+      const article = anchor?.closest<HTMLElement>("article");
+      if (!article || !anchor?.querySelector("time")) return;
+      event.preventDefault();
+      event.stopPropagation();
+      setPicking(false);
+      const ref = primaryPermalink(article);
+      if (ref && ref.link === anchor) {
+        setPicker({ anchor, url: ref.url, timestamp: ref.link });
+        setError("");
+      } else
+        setError("Primary timestamp could not be confirmed. Use Add by link.");
+    };
+    feed.addEventListener("click", choose, true);
+    return () => feed.removeEventListener("click", choose, true);
+  }, [picking, feed, selected]);
   return (
-    <section aria-label="Local bookmarks">
+    <section aria-label="Local bookmarks" data-feed-mode={renderer.mode}>
       <strong>Local bookmarks</strong>
       <p>Counts are local. Public previews use X Publish.</p>
       <CategoryBar
@@ -97,8 +138,32 @@ export function BookmarkPageExperiment({
           interacted.current = true;
           remember(id);
           select(id);
+          setPicking(false);
+          setPreview(false);
         }}
       />
+      {experimental && selected === "all" && feed && (
+        <NativeCategorizeButton
+          feed={feed}
+          choose={(anchor, timestamp, url) => {
+            setPicker({ anchor, timestamp, url });
+            setPicking(false);
+            setError("");
+          }}
+        />
+      )}
+      {experimental && selected === "all" && feed && (
+        <button aria-pressed={picking} onClick={() => setPicking(!picking)}>
+          {picking
+            ? "Click the primary post timestamp (or cancel here)"
+            : "Categorize a native post"}
+        </button>
+      )}
+      {experimental && selected !== "all" && feed && (
+        <button onClick={() => setPreview(!preview)}>
+          {preview ? "Use native view" : "Use preview view"}
+        </button>
+      )}
       <div
         onDragOver={(event) => {
           if (event.dataTransfer.types.includes("text/uri-list"))
@@ -166,6 +231,23 @@ export function BookmarkPageExperiment({
           close={close}
           choose={async (categoryId, localOnly) => {
             try {
+              if (picker.timestamp) {
+                const article =
+                  picker.timestamp.closest<HTMLElement>("article");
+                const current = article && primaryPermalink(article);
+                if (
+                  !current ||
+                  !feed?.contains(article) ||
+                  current.link !== picker.timestamp ||
+                  current.url !== picker.url
+                ) {
+                  close();
+                  setError(
+                    "The native row changed. Select the timestamp again.",
+                  );
+                  return;
+                }
+              }
               await request({
                 type: "SAVE",
                 url: picker.url,
@@ -184,7 +266,7 @@ export function BookmarkPageExperiment({
           }}
         />
       )}
-      {selected !== "all" && (
+      {libraryReady && selected !== "all" && (
         <>
           <h3>
             {categoryName(selected)} · {matches.length} locally recorded
@@ -206,7 +288,14 @@ export function BookmarkPageExperiment({
               Return to All Bookmarks
             </button>
           )}
-          {renderer.native && (
+          {experimental && !preview && feed && (
+            <p>
+              {renderer.native
+                ? `${renderer.rendered.length} native ${renderer.rendered.length === 1 ? "post" : "posts"} available · ${matches.length - renderer.rendered.length} saved references not matched in the loaded feed.`
+                : "Native row layout unavailable. Showing saved previews."}
+            </p>
+          )}
+          {!experimental && renderer.native && (
             <p>
               {renderer.rendered.length} of {matches.length} local references in
               the loaded fixture feed. Other saved references appear as links.

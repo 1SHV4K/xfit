@@ -1,6 +1,29 @@
 # Phase 0 feasibility report
 
-**CORE PRODUCT REQUIREMENT BLOCKED** · 6 December 2026
+**CORE PRODUCT REQUIREMENT BLOCKED** · 7 December 2026
+
+## Native preservation and browser side panel
+
+The user's authenticated screenshot report confirms one AI assignment, a surviving category bar, hidden unrelated posts and a genuine author/text preview. The original video was absent. Production had selected whole-feed or row suppression and rendered publisher markup because its identity matcher was restricted to a dedicated synthetic fixture.
+
+The experimental renderer compares the selected category's string IDs with primary timestamp links in the already loaded Bookmarks feed. It accepts a recognized tweet article with one outer author header and one timestamp permalink. Quote containers, nested articles, ambiguous headers and media-specific URLs cannot supply a match. Normal-flow rows can be collapsed in place. Fixed-size wrappers, absolutely positioned or translated cells, and unrecognized list children decline native layout. A previously validated feed boundary still allows previews. Loss of that boundary restores native browsing. Only explicit local assignments survive navigation.
+
+| Acceptance area | Result |
+|---|---|
+| Authenticated category UI and earlier feed isolation | User-reported screenshot confirms the visible bar, one AI record and unrelated rows hidden in the prior preview mode. |
+| Direct assignment and persistence | Unpacked synthetic History test opened a picker from a timestamp, saved, and reassigned using the alternate selection control. Existing storage regressions cover reload. Authenticated native control pending. |
+| Original text, photo and video elements | Unpacked synthetic test retained the same article, image and video objects, hid unrelated and quoted-only matches and suppressed duplicate previews. The two-row feed shrank after filtering. |
+| Real playback of the user's AI video | Pending. No connected authenticated tab was available. Genuine widget photo and clicked video playback from the prior ordinary-webpage experiment remain separate evidence. |
+| Missing history and recycling | Native counts track missing matches as hrefs and rows change. Preview view remains available. Absolutely positioned fixture cells trigger layout fallback. Live virtualization and scroll stability remain open. |
+| Empty categories, All Bookmarks, Likes, host recovery, tabs and reload | Browser regressions cover hiding, restoration, original interactions, host replacement and same-document switching. Signed-in acceptance of this experimental version remains open. |
+| Native-save popup | Mock acknowledgement validated in the fixture build. No reliable published success signal was identified for the real native action. Explicit local assignment is the available workflow. |
+| Chrome side panel | A user click opened a real SIDE_PANEL context in an unpacked test build. Chrome enforced the existing HTTPS renderer's frame-ancestors policy. The frame timed out and was disposed. History and tab count stayed unchanged. Panel text, photo and playback were unavailable. |
+| Security and cost | Storage remains the production build's only permission. The separate test build adds sidePanel. The experiment made no paid API calls, deployed no service and did not change X or renderer response policies. |
+
+**Production recommendation.** Keep the storage and preview fallback available. Keep native matching opt-in until the exact AI video plays in authenticated History, live scrolling/restoration are validated, and platform compatibility is established. A successful mounted-row test would cover only posts X still renders. Guaranteeing rich historical media in the central column requires a supported integration beyond this renderer, or acceptance of narrower coverage. The tested side panel does not satisfy that central-column requirement.
+
+**Reproduction.** Run the frozen install, typecheck, unit tests, development/production/fixture builds and the three browser suites described below. Run `node tests/native-validation.mjs`; then `node experiments/side-panel/build.mjs` and `node tests/side-panel.mjs`. The separate panel build is disposable. Tests use a clean profile. [Signed-in AI acceptance procedure](manual-testing.md#validate-the-existing-ai-video-in-authenticated-history)
+
 
 ## Authenticated CSP and direct official frames
 

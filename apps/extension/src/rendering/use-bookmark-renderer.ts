@@ -1,3 +1,4 @@
+import { watchNativeCategory, type FeedMode } from "./native-category";
 import { resolveRenderer } from "./renderer-resolver";
 import { FeedVisibilityController } from "../integration/x/feed-visibility-controller";
 import { useMemo, useLayoutEffect, useState } from "react";
@@ -10,22 +11,43 @@ export function useBookmarkRenderer(
   rowsOnly: boolean,
   selected: string | null,
   rows: ExperimentalBookmark[],
+  validateNative: boolean,
 ) {
   const [visible, setVisible] = useState<string[]>([]);
-  const native =
+  const [scan, setScan] = useState<{
+    feed: HTMLElement;
+    rows: ExperimentalBookmark[];
+    safe: boolean;
+    ids: string[];
+  }>();
+  const fixtureNative =
     import.meta.env.MODE === "fixture" &&
     !!feed?.hasAttribute("data-fixture-native");
   useLayoutEffect(() => {
     if (!feed || selected === "all") return;
-    if (native) {
+    if (validateNative)
+      return watchNativeCategory(feed, rows, rowsOnly, (ids, safe) =>
+        setScan({ feed, rows, ids, safe }),
+      );
+    if (fixtureNative) {
       return filterFixtureFeed(
         feed,
         new Set(rows.map((row) => row.postId)),
         setVisible,
       );
     }
-  }, [feed, native, selected, rows]);
-  const hideFeed = selected !== "all" && !native;
+  }, [feed, rowsOnly, fixtureNative, validateNative, selected, rows]);
+  const scanned = scan?.feed === feed && scan?.rows === rows;
+  const native = validateNative ? scanned && !!scan?.safe : fixtureNative;
+  const mode: FeedMode =
+    selected === "all"
+      ? "all-native"
+      : !feed
+        ? "unavailable"
+        : native
+          ? "native-category"
+          : "preview-category";
+  const hideFeed = selected !== "all" && !native && !validateNative;
   useLayoutEffect(() => {
     if (!feed || !hideFeed) return;
     const path = location.pathname;
@@ -58,5 +80,11 @@ export function useBookmarkRenderer(
       ),
     [rows, visible, native, feed],
   );
-  return { native, rendered: native ? visible : [], links: missing };
+  // Native mode follows X row order. Historical previews are an explicit alternate view.
+  return {
+    mode,
+    native,
+    rendered: native ? (validateNative ? scan!.ids : visible) : [],
+    links: validateNative && (native || !scanned) ? [] : missing,
+  };
 }

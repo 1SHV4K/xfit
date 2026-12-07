@@ -5,3 +5,5 @@ node_modules/
 dist/
 build/
 .DS_Store
+
+/apps/extension/.output/chrome-mv3-panel-test/
