@@ -1,6 +1,6 @@
 import { autoUpdate, computePosition, flip, shift } from "@floating-ui/dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
-import { primaryPermalink } from "../../rendering/native-category";
+import { primaryPermalink } from "../../rendering/native-post-identity";
 
 // A single shadow-DOM control follows the timestamp the user points to.
 // It never inserts a child into a site-owned article or bookmark toolbar.

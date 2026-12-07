@@ -1,6 +1,16 @@
 # Technical decisions
 
-## Categorized feed decisions
+## Controlled native History rendering
+
+Under the validation flag, discover top-level articles in the confirmed primary column independently of the enclosing feed. Resolve identity from the outer author timestamp. A match never authorizes hiding a branch containing native navigation. Rendering uses the locally loaded assignments and a snapshot scoped to the selected category, feed and requested renderer. Leaving preview mode disposes the queue and restores owned visibility before the next layout effect measures native rows. A successful native match starts no publisher work.
+
+For the reported virtual list, require exclusive single-post cells under the same relative parent, vertical translation and a reserved minimum height. Keep the matching article, media element and React ownership in place. A temporary stylesheet lays matching cells out in flow and releases the list minimum height for this presentation. Removing it exposes X's latest authored measurements. A changed permalink, cell or layout triggers validation again. Ambiguous cells or other content in the list receive a structural rejection. Discovery can still count matches if isolation fails.
+
+An explicit link role on the primary timestamp anchor is valid. Check its ancestors for quote containers and verify the timestamp belongs to the same article and author header.
+
+Diagnostics export counts, connection and visibility, category match totals and rejection reasons. Full links and IDs stay out of the export. Only the development build or a validation-enabled History view exposes these controls.
+
+## Earlier categorized feed decisions
 
 The History resolver runs only after confirming the selected native Bookmarks tab. It requires either a semantic feed boundary or a following branch outside the navigation wrapper containing all active article rows. It rejects branches containing navigation controls. For the structural case it hides individual articles, observes replacements and restores the display value and priority it owns. Virtualized cell spacers can remain visible. If isolation fails the UI displays an availability message and restores native browsing.
 

@@ -1,5 +1,6 @@
+import { NativeRendererDiagnostics } from "../components/bookmarks/NativeRendererDiagnostics";
 import { NativeCategorizeButton } from "../components/bookmarks/NativeCategorizeButton";
-import { primaryPermalink } from "../rendering/native-category";
+import { primaryPermalink } from "../rendering/native-post-identity";
 import { categoryName } from "../types/category";
 import { historyEntryKey } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
@@ -32,6 +33,7 @@ export function BookmarkPageExperiment({
   const [selected, select] = useState<string | null>(initialCategory);
   const [libraryReady, setLibraryReady] = useState(false);
   const [experimental, setExperimental] = useState(false);
+  const [diagnosticsUnlocked, setDiagnosticsUnlocked] = useState(false);
   const [preview, setPreview] = useState(false);
   const [picking, setPicking] = useState(false);
   const interacted = useRef(false);
@@ -130,6 +132,35 @@ export function BookmarkPageExperiment({
   return (
     <section aria-label="Local bookmarks" data-feed-mode={renderer.mode}>
       <strong>Local bookmarks</strong>
+      {(experimental ||
+        diagnosticsUnlocked ||
+        import.meta.env.MODE === "development") &&
+        location.pathname === "/i/history" && (
+          <NativeRendererDiagnostics
+            enabled={experimental}
+            preview={preview}
+            mode={renderer.mode}
+            feed={feed}
+            beforeFiltering={renderer.scan?.beforeFiltering}
+            active={renderer.scan?.summary}
+            previousHidden={renderer.scan?.previousHidden ?? false}
+            assigned={
+              selected === "all" ? getBookmarksByCategory(rows, "ai") : matches
+            }
+            setEnabled={async (enabled) => {
+              try {
+                await browser.storage.local.set({
+                  "phase0.nativeValidation": enabled,
+                });
+                setDiagnosticsUnlocked(true);
+                setExperimental(enabled);
+                setPreview(false);
+              } catch (e) {
+                setError(String(e));
+              }
+            }}
+          />
+        )}
       <p>Counts are local. Public previews use X Publish.</p>
       <CategoryBar
         rows={rows}
@@ -292,7 +323,9 @@ export function BookmarkPageExperiment({
             <p>
               {renderer.native
                 ? `${renderer.rendered.length} native ${renderer.rendered.length === 1 ? "post" : "posts"} available · ${matches.length - renderer.rendered.length} saved references not matched in the loaded feed.`
-                : "Native row layout unavailable. Showing saved previews."}
+                : renderer.scan
+                  ? `Native row layout unavailable: ${renderer.scan.summary.reason}. Showing saved previews.`
+                  : "Checking native rows…"}
             </p>
           )}
           {!experimental && renderer.native && (

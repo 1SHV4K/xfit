@@ -1,161 +1,222 @@
-import { extractPostId, normalizePostUrl } from "../utils/post-url";
-import { hideElement } from "./native-feed-renderer";
 import type { ExperimentalBookmark } from "../types/bookmark";
+import { findBookmarksPageContainer } from "../integration/x/page-adapter";
+import { detectPageContext } from "../integration/x/history-adapter";
+import { discoverRows, rowBoundary } from "./native-row-discovery";
+
+import { virtualCell, VirtualPresentation } from "./native-virtual-layout";
 
 export type FeedMode =
   "all-native" | "native-category" | "preview-category" | "unavailable";
-const header = '[data-testid="User-Name"]';
-
-// Only an outer tweet's own author header can supply the primary timestamp.
-// A clickable quote card can contain a second author header and timestamp.
-export function primaryPermalink(article: HTMLElement) {
-  if (
-    !article.isConnected ||
-    !article.matches('article[data-testid="tweet"]') ||
-    article.parentElement?.closest("article")
-  )
-    return null;
-  const headers = [...article.querySelectorAll(header)].filter(
-    (el) =>
-      el.closest("article") === article &&
-      !el.closest('[role="link"],blockquote,[data-testid="quoteTweet"]'),
-  );
-  if (headers.length !== 1) return null;
-  const links = [
-    ...headers[0]!.querySelectorAll<HTMLAnchorElement>("a[href]"),
-  ].filter((a) => a.querySelector("time") && a.closest(header) === headers[0]);
-  if (links.length !== 1) return null;
-  const link = links[0]!;
-  try {
-    return { link, url: normalizePostUrl(link.href) };
-  } catch {
-    return null;
+export function inspectNative(
+  feed: HTMLElement | null,
+  assigned: ExperimentalBookmark[],
+) {
+  const column = findBookmarksPageContainer();
+  const context = detectPageContext(new URL(location.href), column).context;
+  const rows = discoverRows(column, assigned);
+  const rejected: Record<string, number> = {};
+  const count = (reason: string) => {
+    rejected[reason] = (rejected[reason] ?? 0) + 1;
+  };
+  const identityReasons: Record<string, number> = {};
+  const hide = new Set<HTMLElement>();
+  const matched = new Set<string>();
+  const cells = rows.map((r) => virtualCell(r.article, feed));
+  const list = cells.find(Boolean)?.list ?? null;
+  const commonList = !!list && cells.every((c) => c?.list === list);
+  const knownCells = new Set(cells.map((c) => c?.cell));
+  const extraContent =
+    list &&
+    Array.from(list.children).some(
+      (el) =>
+        !knownCells.has(el as HTMLElement) &&
+        !el.matches('[hidden],[aria-hidden="true"]') &&
+        (!!el.textContent?.trim() ||
+          !!el.querySelector("article,button,input,a[href],img,video") ||
+          el.matches("article,button,input,a[href],img,video")),
+    );
+  const virtual = commonList && !extraContent;
+  const keepCells: HTMLElement[] = [];
+  let accepted = 0,
+    matchingVideos = 0;
+  for (const [index, row] of rows.entries()) {
+    if (row.identityReason)
+      identityReasons[row.identityReason] =
+        (identityReasons[row.identityReason] ?? 0) + 1;
+    const cell = cells[index];
+    const boundary =
+      virtual && cell
+        ? { node: cell.cell, reason: null }
+        : cell
+          ? {
+              node: null,
+              reason: extraContent
+                ? "virtual list has other content"
+                : "virtual cells span different boundaries",
+            }
+          : rowBoundary(row.article, feed);
+    if (boundary.reason || !boundary.node)
+      count(boundary.reason ?? "row boundary unresolved");
+    else accepted++;
+    const first = row.match && !matched.has(row.match);
+    if (first && row.match) {
+      matched.add(row.match);
+      matchingVideos += row.videos;
+      if (cell) keepCells.push(cell.cell);
+    } else if (boundary.node) hide.add(boundary.node);
   }
-}
-
-function positioned(element: HTMLElement) {
-  const style = getComputedStyle(element);
-  return (
-    ["absolute", "fixed", "sticky"].includes(style.position) ||
-    style.transform !== "none" ||
-    parseFloat(style.minHeight) > 0
-  );
-}
-
-// Collapse whole normal-flow rows only. A partial virtual window, spacer, or
-// unrelated control in the list makes the exclusive native layout ambiguous.
-function fixedSpace(element: HTMLElement) {
-  return (
-    positioned(element) ||
-    (!!element.style.height && element.style.height !== "auto")
-  );
-}
-function flowRows(feed: HTMLElement) {
-  let list = feed;
-  while (
-    list.children.length === 1 &&
-    !list.matches("article") &&
-    !list.firstElementChild?.matches("article")
-  ) {
-    const child = list.firstElementChild;
-    if (!(child instanceof HTMLElement) || fixedSpace(list)) return null;
-    list = child;
+  let hiddenAncestor = false;
+  for (let el = feed; el; el = el.parentElement) {
+    const style = getComputedStyle(el);
+    if (style.display === "none" || style.visibility === "hidden" || el.hidden)
+      hiddenAncestor = true;
   }
-  if (fixedSpace(list)) return null;
-  const nodes = list.matches("article") ? [list] : [...list.children];
-  const result = [];
-  for (const node of nodes) {
-    if (!(node instanceof HTMLElement)) return null;
-    let article = node;
-    while (!article.matches("article")) {
-      if (
-        fixedSpace(article) ||
-        article.children.length !== 1 ||
-        !(article.firstElementChild instanceof HTMLElement)
-      )
-        return null;
-      article = article.firstElementChild;
-    }
-    if (positioned(article) || !article.matches('[data-testid="tweet"]'))
-      return null;
-    result.push({ node, article });
-  }
-  return result.length ? result : null;
+  const identities = rows.filter((row) => row.resolved).length;
+  const reason =
+    context !== "history-bookmarks"
+      ? "Bookmarks context unconfirmed"
+      : !feed?.isConnected
+        ? "native feed boundary unavailable"
+        : !rows.length
+          ? "no native articles found"
+          : hiddenAncestor
+            ? "feed or ancestor hidden by site"
+            : rows.some(
+                  (r) =>
+                    r.match &&
+                    !r.article.checkVisibility({
+                      visibilityProperty: true,
+                      opacityProperty: true,
+                    }),
+                )
+              ? "matching article or ancestor hidden by site"
+              : (Object.keys(rejected)[0] ??
+                (identities !== rows.length
+                  ? "primary timestamp unresolved"
+                  : null));
+  const host = column?.querySelector("x-bookmark-library");
+  const summary = {
+    virtualLayout: virtual,
+    reason,
+    context,
+    hostConnected: !!host?.isConnected,
+    hostVisible:
+      host?.checkVisibility({
+        visibilityProperty: true,
+        opacityProperty: true,
+      }) ?? false,
+    visibleArticles: rows.filter((r) => r.article.checkVisibility()).length,
+    ownedHiddenNodes: 0,
+    feedConnected: !!feed?.isConnected,
+    feedVisible: feed?.checkVisibility() ?? false,
+    candidateArticles: rows.length,
+    acceptedRows: accepted,
+    rejectedRows: rows.length - accepted,
+    rejectionCounts: rejected,
+    identityReasons,
+    resolvedPrimaryIds: identities,
+    unresolvedPrimaryIds: rows.length - identities,
+    savedReferences: assigned.length,
+    stringReferenceIds: assigned.filter(
+      (r) => typeof r.postId === "string" && /^[1-9]\d{0,19}$/.test(r.postId),
+    ).length,
+    matchingRows: matched.size,
+    missingReferences: assigned.length - matched.size,
+    videos: rows.reduce((n, r) => n + r.videos, 0),
+    matchingVideos,
+  };
+  return {
+    summary,
+    hide,
+    matched,
+    rows,
+    list: virtual ? list : null,
+    keepCells,
+  };
 }
+export type NativeSummary = ReturnType<typeof inspectNative>["summary"];
 
 export function watchNativeCategory(
   feed: HTMLElement,
-  rows: ExperimentalBookmark[],
+  assigned: ExperimentalBookmark[],
   rowsOnly: boolean,
-  report: (ids: string[], safe: boolean) => void,
+  report: (
+    ids: string[],
+    summary: NativeSummary,
+    beforeFiltering: { feedVisible: boolean; visibleArticles: number },
+  ) => void,
 ) {
-  const hidden = new Map<HTMLElement, () => void>();
-  const ids = new Set(rows.map((r) => r.postId));
-  // Compare links only for the IDs the user assigned to this category.
-  const selector = [...ids]
-    .filter((id) => /^[1-9]\d{0,19}$/.test(id))
-    .map((id) => header + ' a[href*="/status/' + id + '"] time')
-    .join(",");
+  let hiddenCount = 0;
+  const presentation = new VirtualPresentation();
   let last = "";
+  let beforeFiltering:
+    { feedVisible: boolean; visibleArticles: number } | undefined;
   function sync() {
-    const cells = flowRows(feed);
-    const shown = new Set<string>();
-    const hide = new Set<HTMLElement>();
-    if (cells) {
-      for (const { node, article } of cells) {
-        const ref =
-          selector &&
-          article.querySelector(selector) &&
-          primaryPermalink(article);
-        const id = ref && extractPostId(ref.url);
-        if (id && ids.has(id) && !shown.has(id)) shown.add(id);
-        else hide.add(node);
+    presentation.measure();
+    const { summary, hide, matched, rows, list, keepCells } = inspectNative(
+      feed,
+      assigned,
+    );
+    beforeFiltering ??= {
+      feedVisible: summary.feedVisible,
+      visibleArticles: summary.visibleArticles,
+    };
+    if (summary.reason) {
+      hide.clear();
+      if (summary.context === "history-bookmarks" && feed.isConnected) {
+        if (rowsOnly)
+          for (const { article } of rows) {
+            if (feed.contains(article)) hide.add(article);
+          }
+        else hide.add(feed);
       }
-    } else if (rowsOnly && !feed.matches("article")) {
-      for (const post of feed.querySelectorAll<HTMLElement>("article"))
-        if (!post.parentElement?.closest("article")) hide.add(post);
-    } else hide.add(feed);
-    for (const [el, restore] of hidden)
-      if (!hide.has(el)) {
-        restore();
-        hidden.delete(el);
-      }
-    for (const el of hide)
-      if (
-        !hidden.has(el) ||
-        el.style.display !== "none" ||
-        el.style.getPropertyPriority("display") !== "important"
-      )
-        hidden.set(el, hideElement(el));
-    const signature = JSON.stringify([!!cells, ...shown]);
-    if (signature !== last) {
+    }
+    presentation.apply(
+      summary.reason ? null : list,
+      summary.reason ? [] : keepCells,
+      hide,
+    );
+    hiddenCount = hide.size;
+    summary.ownedHiddenNodes = hiddenCount;
+    summary.visibleArticles = rows.filter((r) =>
+      r.article.checkVisibility(),
+    ).length;
+    summary.feedVisible = feed.checkVisibility();
+    const signature = JSON.stringify([summary, ...matched]);
+    if (last !== signature) {
       last = signature;
-      report([...shown], !!cells);
+      report([...matched], summary, beforeFiltering);
     }
   }
   const observer = new MutationObserver((records) => {
-    // Player progress and hover styling do not change the row's identity.
     if (
-      records.some((record) => {
-        const el = record.target;
-        return (
+      records.some(
+        (record) =>
           record.type !== "attributes" ||
-          !(el instanceof Element) ||
-          !["style", "class"].includes(record.attributeName ?? "") ||
-          !el.parentElement?.closest("article")
-        );
-      })
+          !["class", "style"].includes(record.attributeName ?? "") ||
+          !(record.target instanceof Element) ||
+          !record.target.parentElement?.closest("article"),
+      )
     )
       sync();
   });
   observer.observe(feed, {
-    subtree: true,
     childList: true,
-    attributeFilter: ["href", "data-testid", "style", "class", "role"],
+    subtree: true,
+    attributeFilter: [
+      "href",
+      "class",
+      "style",
+      "role",
+      "data-testid",
+      "hidden",
+      "aria-hidden",
+    ],
   });
   sync();
   return () => {
     observer.disconnect();
-    for (const restore of hidden.values()) restore();
+    presentation.clear();
+    return hiddenCount > 0;
   };
 }

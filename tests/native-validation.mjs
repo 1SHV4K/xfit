@@ -32,7 +32,7 @@ try {
       const a = document.createElement("article");
       a.dataset.testid = "tweet";
       a.innerHTML =
-        '<div data-testid="User-Name"><a href="/example/status/' +
+        '<div data-testid="User-Name"><a role="link" href="/example/status/' +
         id +
         '"><time>Timestamp ' +
         id +
@@ -101,11 +101,15 @@ try {
   await page.waitForFunction(() =>
     document.querySelector("#bookmarks > article").checkVisibility(),
   );
-  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
+  await host
+    .getByRole("button", { name: "All Bookmarks", exact: true })
+    .click();
   assert.equal(await page.locator("#bookmarks > article:visible").count(), 2);
   await host.getByRole("button", { name: "Programming (0)" }).click();
   assert.equal(await page.locator("#bookmarks > article:visible").count(), 0);
-  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
+  await host
+    .getByRole("button", { name: "All Bookmarks", exact: true })
+    .click();
   await host.getByRole("button", { name: "Categorize a native post" }).click();
   await page.getByText("Timestamp 991").first().click();
   await host
@@ -118,6 +122,118 @@ try {
   await page.getByRole("tab", { name: "Likes" }).click();
   await host.waitFor({ state: "detached" });
   assert.equal(await page.evaluate(() => performance.timeOrigin), origin);
+  // Reconstruct the reported first article's ten ancestor levels. The
+  // fourth list child and the two other cell offsets were not disclosed.
+  await page.goto("https://x.com/i/history");
+  const virtual = await page.locator("#bookmarks").evaluateHandle((panel) => {
+    const column = panel.parentElement;
+    const header = column.querySelector("header");
+    header
+      .querySelectorAll("[aria-controls]")
+      .forEach((el) => el.removeAttribute("aria-controls"));
+    const wrap = (...children) => {
+      const el = document.createElement("div");
+      el.style.position = "relative";
+      el.append(...children);
+      return el;
+    };
+    const list = wrap();
+    list.style.minHeight = "2193px";
+    const cells = ["994", "991", "995"].map((id, index) => {
+      const article = document.createElement("article");
+      article.dataset.testid = "tweet";
+      const content = wrap();
+      content.innerHTML =
+        '<div data-testid="User-Name"><a role="link" href="/example/status/' +
+        id +
+        '"><time>stamp</time></a></div><video controls></video>';
+      article.append(content);
+      const cell = wrap(wrap(wrap(article)));
+      Object.assign(cell.style, {
+        position: "absolute",
+        transform: "translateY(" + index * 600 + "px)",
+      });
+      return cell;
+    });
+    list.append(...cells, wrap());
+    const section = document.createElement("section");
+    section.append(wrap(), wrap(list));
+    const controls = wrap(wrap(), header);
+    column.replaceChildren(wrap(controls, wrap(wrap(section)), wrap()));
+    return { list, controls, cells, video: cells[1].querySelector("video") };
+  });
+  await host
+    .getByRole("button", { name: "All Bookmarks", exact: true })
+    .click();
+  await host.getByText("Native renderer diagnostics", { exact: true }).click();
+  const capture = async () => {
+    await host.getByText("Capture current state", { exact: true }).click();
+    return JSON.parse(await host.locator("details pre").innerText());
+  };
+  const initial = await capture();
+  assert.equal(initial.candidateArticles, 3);
+  assert.equal(initial.resolvedPrimaryIds, 3);
+  assert.equal(initial.videos, 3);
+  assert.equal(initial.virtualLayout, true);
+  await host.getByRole("button", { name: "Programming (1)" }).click();
+  await host.getByText("1 native post available", { exact: false }).waitFor();
+  const report = await capture();
+  assert.deepEqual(report.beforeFiltering, {
+    feedVisible: true,
+    visibleArticles: 3,
+  });
+  assert.equal(report.matchingVideos, 1);
+  assert.equal(report.stringReferenceIds, 1);
+  assert.equal(report.activeRenderer, "native-category");
+  assert.equal(await host.locator("li").count(), 0);
+  assert.ok(
+    await virtual.evaluate(
+      ({ video, cells, list }) =>
+        video.isConnected &&
+        video === cells[1].querySelector("video") &&
+        cells[1].checkVisibility() &&
+        !cells[0].checkVisibility() &&
+        !cells[2].checkVisibility() &&
+        list.offsetHeight > 0 &&
+        list.offsetHeight < 2193 &&
+        Math.abs(
+          cells[1].getBoundingClientRect().top -
+            list.getBoundingClientRect().top,
+        ) < 1,
+    ),
+  );
+  await virtual.evaluate(
+    ({ cells }) => (cells[1].style.transform = "translateY(810px)"),
+  );
+  await host
+    .getByRole("button", { name: "All Bookmarks", exact: true })
+    .click();
+  assert.ok(
+    await virtual.evaluate(
+      ({ cells, list }) =>
+        cells.every((c) => c.checkVisibility()) &&
+        list.offsetHeight === 2193 &&
+        getComputedStyle(cells[1]).transform.endsWith("810)"),
+    ),
+  );
+  // Split the confirmed post branch. Discovery can still inspect all three
+  // primaries, while presentation must leave the now-ambiguous branches alone.
+  await virtual.evaluate(({ controls, cells }) => controls.after(cells[0]));
+  await host.getByRole("button", { name: "Programming (1)" }).click();
+  await host.getByText("Category view unavailable", { exact: false }).waitFor();
+  const split = await capture();
+  assert.equal(split.feedConnected, false);
+  assert.equal(split.resolvedPrimaryIds, 3);
+  assert.equal(split.matchingRows, 1);
+  assert.equal(split.acceptedRows, 0);
+  assert.ok(
+    await virtual.evaluate(({ cells }) =>
+      cells.every((c) => c.checkVisibility()),
+    ),
+  );
+  console.log(
+    "PASS reported virtual geometry, pre-filter discovery, original player, restored site offsets and discovery without isolation",
+  );
   console.log(
     "PASS primary timestamp, quote exclusion, same media nodes, reuse, partial references, preview switching, virtual layout rejection, replacement and restoration",
   );

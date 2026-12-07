@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ExperimentalBookmark } from "../../types/bookmark";
 import { BookmarkLinkCard, type MoveBookmark } from "./BookmarkLinkCard";
 import {
@@ -28,7 +28,7 @@ export function BookmarkList({
     null,
   );
   const sentinel = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
+  useLayoutEffect(() => {
     setResults(new Map());
     const q = categoryQueue(ordered, loadPublishedPost, (id, value) =>
       setResults((old) => new Map(old).set(id, value)),

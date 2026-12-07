@@ -1,8 +1,20 @@
 # Phase 0 feasibility report
 
-**CORE PRODUCT REQUIREMENT BLOCKED** · 7 December 2026
+**PHASE 0 REQUIRES LIVE VALIDATION** · 7 December 2026
 
-## Native preservation and browser side panel
+## Signed-in timestamp diagnosis
+
+Inspection of the signed-in All Bookmarks diagnostics confirmed the virtual layout passed. All three candidates failed the primary timestamp check. Each native author header contained one timestamp inside an anchor with an explicit link role. The quote exclusion selector matched the timestamp anchor itself. The correction checks the enclosing quote container separately from the primary anchor. Signed-in playback still requires verifying the corrected build. The native regression now uses the observed explicit role.
+
+## Authenticated native-row correction
+
+The developer found the same three top-level tweet articles in All Bookmarks and AI. Each contained one author header, one timestamp and one video. The first article's two single-child wrappers lead to an absolute, transformed cell. Its relative list has four children and a 2,193 px minimum height. The earlier host diagnostic placed the extension after the tabs in a post-free branch, with no linked tab panel.
+
+The old `flowRows` validator required ordinary flow and an unambiguous single-child path from each feed child to an article. It returned null for this geometry before comparing any primary permalink. A branching section above the list could also stop that traversal earlier. Thus the preview was evidence of a layout rejection, not evidence that the AI post was missing. The report did not disclose the transform matrix, the fourth child's contents or all three timestamp destinations.
+
+The updated renderer discovers articles across the primary column, compares primary permalinks to local string IDs, then tests the isolated branch for a supported layout. The regression reconstructs the reported depth, row count and minimum height. Vertical translations and an empty fourth child are explicit fixture assumptions. Authenticated matching, genuine playback, visibility restoration and X's response to the smaller list still require the signed-in test in the manual guide. Historical posts that X has unmounted have no original player here.
+
+## Earlier native preservation and browser side panel results
 
 The user's authenticated screenshot report confirms one AI assignment, a surviving category bar, hidden unrelated posts and a genuine author/text preview. The original video was absent. Production had selected whole-feed or row suppression and rendered publisher markup because its identity matcher was restricted to a dedicated synthetic fixture.
 
