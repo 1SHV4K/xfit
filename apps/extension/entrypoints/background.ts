@@ -13,7 +13,7 @@ import {
   fixtureRecords,
   type LegacyBookmark,
 } from "../src/storage/experimental.repository";
-import type { Command } from "../src/storage/messages";
+import { validMessage, type Command } from "../src/storage/messages";
 
 export default defineBackground(() => {
   const repo = repository(
@@ -32,6 +32,10 @@ export default defineBackground(() => {
   browser.runtime.onMessage.addListener(
     (message: Command | ReturnMessage | { type: "PING" }, sender, respond) => {
       if (sender.id !== browser.runtime.id) return;
+      if (!validMessage(message)) {
+        respond({ error: "Invalid extension command." });
+        return;
+      }
       if (message.type === "PING") {
         respond("PONG");
         return;

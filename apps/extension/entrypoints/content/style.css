@@ -68,3 +68,62 @@ select {
   background: Canvas;
   color: CanvasText;
 }
+
+:host {
+  --surface: Canvas;
+  --ink: inherit;
+  --muted: color-mix(in srgb, currentColor 65%, transparent);
+  --accent: #1679b5;
+  --border: color-mix(in srgb, currentColor 24%, transparent);
+  --hover: color-mix(in srgb, currentColor 9%, transparent);
+  --selected: #11558a;
+  --ring: #269be0;
+  --gap: 0.45rem;
+  --radius: 1rem;
+  min-inline-size: 0;
+}
+.expanded-nav h2 {
+  margin: 0;
+  font-size: 1.1rem;
+}
+.expanded-nav .bar {
+  gap: var(--gap);
+}
+.bar button,
+.compact-nav button {
+  border-radius: var(--radius);
+  border-color: var(--border);
+}
+button:enabled:hover {
+  background-color: var(--hover);
+}
+button[aria-pressed="true"],
+button[aria-pressed="true"]:hover {
+  background-color: var(--selected);
+  color: white;
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+.compact-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--gap);
+  padding: 4px 12px;
+  box-sizing: border-box;
+  min-height: 44px;
+  background: var(--surface);
+  color: inherit;
+  border-bottom: 1px solid var(--border);
+}
+.switch-popup {
+  min-width: min(13rem, 85vw);
+  max-height: min(19rem, 60dvh);
+  overscroll-behavior: contain;
+}
+.switch-popup button {
+  text-align: start;
+}

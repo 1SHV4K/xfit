@@ -1,5 +1,15 @@
 # Manual testing
 
+## Phase 1 authenticated navigation acceptance
+
+1. Reload the **existing** unpacked extension in Chrome's Extensions page. Its production directory is `apps/extension/.output/chrome-mv3`. Refresh authenticated History, choose Bookmarks and All Bookmarks, and wait for posts.
+2. At the top verify the order History, native tabs, Categories, first post. Open and close Add by link. Check that the first post moves down and back and that its actions remain clickable.
+3. Scroll several posts down. Verify one compact selector below the native tabs. Open it, use arrow keys and Escape, reopen it and click outside. Check that the popup closes and native controls respond.
+4. With a known assigned video still mounted, open the compact selector and choose AI. Confirm the selected category and counts agree with the expanded chips. Check that unrelated posts disappear, no duplicate preview opens, the URL stays on History and the original native player advances after clicking Play. Missing references can occur when X recycles the original row.
+5. Choose All Bookmarks, verify the original rows return, then use **Scroll to top**. Confirm the expanded controls return. Repeat on a narrow and a wide viewport and with X's light and dark appearance.
+6. Open the switcher, go to Likes, then return to Bookmarks. Visit Home and use Back, followed by Forward and Back. Confirm one working navigation interface, no stranded popup and normal native actions. Refresh and verify the existing AI assignment persists. Repeat on the legacy Bookmarks route if X serves it.
+7. Record route, category, viewport, theme, first failing step and whether the video remained mounted. The owner-confirmed playback result is for Phase 0. Sign off on the new layout only after exercising the rebuilt extension.
+
 ## Validate the existing AI video in authenticated History
 
 1. In the signed-in Chrome profile containing **AI (1)**, reload the existing unpacked extension in `chrome://extensions`. Use the same `apps/extension/.output/chrome-mv3` directory and refresh History. Select native **Bookmarks**, then **All Bookmarks**.

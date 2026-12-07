@@ -1,5 +1,7 @@
 # X Bookmark Manager
 
+Phase 1 adds adaptive category navigation to the existing local extension. Build with `pnpm build` and reload `apps/extension/.output/chrome-mv3` in Chrome. The [authenticated acceptance procedure](docs/manual-testing.md#phase-1-authenticated-navigation-acceptance) covers sticky header placement, compact switching and original video playback.
+
 Phase 0 is a local-first browser extension experiment for organizing individual post links inside X Bookmarks. Development and production start with an empty **Local bookmarks** library on a fresh install. Paste an individual permalink copied from X to begin. Counts describe only locally recorded links. Five synthetic examples are seeded only in the fixture library.
 
 ## Native-post validation

@@ -1,5 +1,15 @@
 # Phase 0 feasibility report
 
+## Phase 1 verification
+
+Frozen dependency validation, strict type checking, 20 unit tests and the development, fixture and production builds passed. The unpacked browser suite passed in each build, including the long-feed sticky-header regression with a nested scrolling container, viewport resizing, popup overflow, keyboard selection, replacement and cleanup. The dedicated native-renderer suite passed its original image and video node, matching, filtering and restoration checks. These runs used isolated Chromium profiles.
+
+## Phase 1 evidence
+
+The product owner confirmed playback of the original video inside AI during Phase 0. The signed-in tab showed one native post available and zero missing references. Complete access to unmounted historical posts and the native bookmark-save category popup remain deferred.
+
+On the signed-in pre-change page the expanded host occupied y=107–492 inside a sticky ancestor at y=0–492. At the sampled scroll position the first article started at y=268. The category section therefore obscured about 224 px of the post. X's sticky element used a column flex layout. The correction moves the expanded host outside that element and puts only compact controls inside it. Authenticated acceptance of the new layout requires reloading the unpacked build and performing the Phase 1 procedure.
+
 **PHASE 0 REQUIRES LIVE VALIDATION** · 7 December 2026
 
 ## Signed-in timestamp diagnosis

@@ -1,3 +1,4 @@
+import { scrollContainer } from "./navigation-layout";
 import { findAnchors, findBookmarksPageContainer } from "./page-adapter";
 import {
   detectPageContext,
@@ -14,6 +15,7 @@ interface Mounted {
   view: View;
   host: HTMLElement;
   anchor: Element;
+  scrollRoot: HTMLElement | null;
   feed: HTMLElement | null;
   context: XPageContext;
   rowsOnly: boolean;
@@ -230,6 +232,8 @@ export function trackPage(
       const valid =
         active &&
         active.context === context &&
+        active.anchor === layout.anchor &&
+        active.scrollRoot === scrollContainer(active.host) &&
         active.host.isConnected &&
         layout.anchor.isConnected &&
         active.host.parentElement === layout.parent &&
@@ -264,6 +268,7 @@ export function trackPage(
             rowsOnly,
             host,
             anchor: layout.anchor,
+            scrollRoot: scrollContainer(host),
             feed: layout.feed,
             context,
           };

@@ -1,14 +1,14 @@
-import { NativeRendererDiagnostics } from "../components/bookmarks/NativeRendererDiagnostics";
-import { NativeCategorizeButton } from "../components/bookmarks/NativeCategorizeButton";
+import { NativeRendererDiagnostics } from "./bookmarks/NativeRendererDiagnostics";
+import { NativeCategorizeButton } from "./bookmarks/NativeCategorizeButton";
 import { primaryPermalink } from "../rendering/native-post-identity";
 import { categoryName } from "../types/category";
 import { historyEntryKey } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
 import { useCallback, useEffect, useRef, useMemo, useState } from "react";
 import { browser } from "wxt/browser";
-import { CategoryBar } from "../components/categories/CategoryBar";
-import { CategoryFeed } from "../components/bookmarks/CategoryFeed";
-import { CategoryPicker } from "../components/popup/CategoryPicker";
+import { CategoryNavigation } from "./navigation/CategoryNavigation";
+import { CategoryFeed } from "./bookmarks/CategoryFeed";
+import { CategoryPicker } from "./popup/CategoryPicker";
 import { observeFixtureSave } from "../integration/x/bookmark-button-adapter";
 import {
   getBookmarksByCategory,
@@ -18,7 +18,7 @@ import { request } from "../storage/messages";
 import type { ExperimentalBookmark } from "../types/bookmark";
 import { normalizePostUrl } from "../utils/post-url";
 
-export function BookmarkPageExperiment({
+export function BookmarkPage({
   feed,
   rowsOnly,
   initialCategory,
@@ -129,9 +129,19 @@ export function BookmarkPageExperiment({
     feed.addEventListener("click", choose, true);
     return () => feed.removeEventListener("click", choose, true);
   }, [picking, feed, selected]);
+  function chooseCategory(id: string | null) {
+    interacted.current = true;
+    remember(id);
+    select(id);
+    setPicking(false);
+  }
   return (
     <section aria-label="Local bookmarks" data-feed-mode={renderer.mode}>
-      <strong>Local bookmarks</strong>
+      <CategoryNavigation
+        rows={rows}
+        selected={selected}
+        select={chooseCategory}
+      />
       {(experimental ||
         diagnosticsUnlocked ||
         import.meta.env.MODE === "development") &&
@@ -162,17 +172,6 @@ export function BookmarkPageExperiment({
           />
         )}
       <p>Counts are local. Public previews use X Publish.</p>
-      <CategoryBar
-        rows={rows}
-        selected={selected}
-        select={(id) => {
-          interacted.current = true;
-          remember(id);
-          select(id);
-          setPicking(false);
-          setPreview(false);
-        }}
-      />
       {experimental && selected === "all" && feed && (
         <NativeCategorizeButton
           feed={feed}
@@ -311,9 +310,7 @@ export function BookmarkPageExperiment({
           {(!feed || !matches.length) && (
             <button
               onClick={() => {
-                interacted.current = true;
-                remember("all");
-                select("all");
+                chooseCategory("all");
               }}
             >
               Return to All Bookmarks

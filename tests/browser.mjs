@@ -1,4 +1,8 @@
-import { checkReportedLayout, checkPreviewQueue } from "./structural-browser.mjs";
+import { checkNavigation } from "./navigation-browser.mjs";
+import {
+  checkReportedLayout,
+  checkPreviewQueue,
+} from "./structural-browser.mjs";
 import { checkRendering } from "./rendering-browser.mjs";
 import { checkLoading } from "./loading-browser.mjs";
 import { checkHistory } from "./history-browser.mjs";
@@ -32,9 +36,7 @@ try {
     await manager.goto("chrome://extensions");
     await manager.locator("#devMode").click();
     await manager.locator("#loadUnpacked").waitFor();
-    await manager
-      .getByText("X Bookmark Manager · Phase 0", { exact: true })
-      .waitFor();
+    await manager.getByText("X Bookmark Manager", { exact: true }).waitFor();
   }
   await context.route("**/*", (route) =>
     route.request().url().startsWith("https://x.com/") &&
@@ -125,7 +127,7 @@ try {
     );
     assert.equal(
       await host
-        .locator("strong")
+        .getByRole("heading", { name: "Categories", exact: true })
         .first()
         .evaluate((el) => getComputedStyle(el).color),
       dark ? "rgb(255, 255, 255)" : "rgb(23, 23, 23)",
@@ -213,6 +215,7 @@ try {
   await checkRendering(context, page, mode);
   await checkReportedLayout(page);
   await checkPreviewQueue(page);
+  await checkNavigation(page);
   assert.equal(layouts.length > 0, mode === "dev");
   assert.deepEqual(errors, []);
   console.log(

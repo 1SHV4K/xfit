@@ -1,3 +1,4 @@
+import { stickyHeader } from "./navigation-layout";
 import { resolveFeedBoundary } from "./feed-boundary-resolver";
 // Provisional ARIA layouts exercised by the synthetic History fixture.
 import { selectors } from "./selectors";
@@ -106,7 +107,9 @@ export function historyAnchors(
   while (
     block.parentElement &&
     block.parentElement !== column &&
-    block.parentElement.children.length === 1
+    Array.from(block.parentElement.children).filter(
+      (el) => el.localName !== "x-bookmark-dock",
+    ).length === 1
   )
     block = block.parentElement;
   const parent = block.parentElement;
@@ -123,10 +126,12 @@ export function historyAnchors(
     id,
     linkedPanel,
   );
+  const sticky = stickyHeader(list, column);
+  const anchor = sticky ?? block;
   return {
-    parent,
-    anchor: block,
-    before: block.nextElementSibling,
+    parent: anchor.parentElement!,
+    anchor,
+    before: anchor.nextElementSibling,
     feed,
     reason,
     rowsOnly,

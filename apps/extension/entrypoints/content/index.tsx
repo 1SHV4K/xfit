@@ -3,7 +3,7 @@ import { applyShadowStyles } from "../../src/integration/x/theme-adapter";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
-import { BookmarkPageExperiment } from "../../src/experiments/BookmarkPageExperiment";
+import { BookmarkPage } from "../../src/components/BookmarkPage";
 import { observeRoute } from "../../src/integration/x/route-observer";
 import { trackPage } from "../../src/integration/x/ui-lifecycle";
 import css from "./style.css?inline";
@@ -26,7 +26,7 @@ export default defineContentScript({
           render: (feed, rowsOnly) =>
             flushSync(() =>
               root.render(
-                <BookmarkPageExperiment
+                <BookmarkPage
                   feed={feed}
                   rowsOnly={rowsOnly}
                   initialCategory={initialCategory}

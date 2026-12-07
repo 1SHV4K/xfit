@@ -1,5 +1,13 @@
 # Technical decisions
 
+## Phase 1 extension foundation
+
+The production page component in `src/components/BookmarkPage.tsx` owns selection, assignments and the renderer preference. Both category presentations consume one options list and call the same selection operation. Scroll state lives in `components/navigation/CategoryNavigation.tsx` so scrolling does not remount the feed. The compact popup uses the existing Floating UI anchor, collision handling and dismissal listeners. It restores selector focus on selection or Escape. Explicit top navigation scrolls the detected container. Switching a category preserves the current scroll position where the browser allows it, since a forced jump could recycle the matching player.
+
+The History adapter resolves feed isolation using native controls, then chooses a separate mounting boundary for the extension. The expanded host follows the outer sticky header in normal flow. A small shadow host inside the sticky header holds the compact controls. An IntersectionObserver watches the expanded chips against the actual scroll container. A ResizeObserver adjusts its top margin when the native header changes height. On a conventional nonsticky layout a column containing both the header and feed can host a standalone sticky row. Ambiguous layouts retain the expanded selector. Teardown removes observers, popup and dock. No navigation code writes tweet coordinates or list heights.
+
+The workspace and dependency audit retained WXT, React, React DOM, Floating UI, TypeScript, Vitest and Playwright. The strict TypeScript project inherits WXT types and pnpm resolves the workspace from the frozen lockfile. The worker checks sender identity and incoming message shapes before dispatch. The existing local repository, migration keys, fixture build and native validation switch remain in place. Historical experiments live under `experiments/` and the separate renderer app. The shipping manifest uses storage and a single HTTPS X content-script match.
+
 ## Controlled native History rendering
 
 Under the validation flag, discover top-level articles in the confirmed primary column independently of the enclosing feed. Resolve identity from the outer author timestamp. A match never authorizes hiding a branch containing native navigation. Rendering uses the locally loaded assignments and a snapshot scoped to the selected category, feed and requested renderer. Leaving preview mode disposes the queue and restores owned visibility before the next layout effect measures native rows. A successful native match starts no publisher work.
