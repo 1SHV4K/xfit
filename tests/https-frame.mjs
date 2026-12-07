@@ -67,18 +67,27 @@ try {
     await page.route("https://platform.twitter.com/widgets.js", (r) =>
       r.fulfill({
         contentType: "text/javascript",
-        body: `window.twttr={widgets:{createTweet:async(id,main)=>{if(id==='1')return; if(id==='2')return new Promise(()=>{}); const v=document.createElement("video");v.style.cssText="display:block;width:100%;height:220px";main.append(v);return v;}}}`,
+        body: `window.twttr={widgets:{createTweet:async(id,main)=>{if(id==='4')throw new Error('fixture'); if(id==='1')return; if(id==='2')return new Promise(()=>{}); const v=document.createElement("video");v.style.cssText="display:block;width:100%;height:220px";main.append(v);return v;}}}`,
       }),
     );
-    await start("1");
-    await page.waitForFunction(() => results.includes("unavailable"));
-    assert.equal(page.frames().length, 1);
-    await start("2", "light", 400);
-    await page.waitForFunction(() => results.includes("timeout"));
-    assert.equal(page.frames().length, 1);
+    for (const [id, state, timeout] of [
+      ["1", "unavailable", 20000],
+      ["4", "error", 20000],
+      ["2", "timeout", 1500],
+    ]) {
+      await Promise.all([
+        page.waitForEvent("framedetached", {
+          predicate: (f) => new URL(f.url()).origin === origin,
+        }),
+        start(id, "light", timeout),
+        page.waitForFunction((expected) => results.includes(expected), state),
+      ]);
+      assert.equal(page.frames().length, 1);
+    }
     await start("2");
     await start("3");
     await page.waitForFunction(() => results.includes("rendered"));
+    assert.equal(await page.locator("main > iframe").count(), 1);
     const videoFrame = page.frames()[1];
     assert.ok(await videoFrame.locator("video").isVisible());
     assert.equal((await page.locator("iframe").boundingBox()).height, 220);

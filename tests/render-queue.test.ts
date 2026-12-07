@@ -65,14 +65,14 @@ it("requires a safe boundary and uses native matching only when supported", () =
   const caps = {
     exclusiveFeed: true,
     nativeFiltering: true,
-    officialEmbedding: true,
+    publishedMarkup: true,
   };
   expect(resolveRenderer(caps, true)).toBe("native");
   expect(resolveRenderer(caps, false)).toBe("published-markup");
   expect(resolveRenderer({ ...caps, exclusiveFeed: false }, true)).toBe(
     "unavailable",
   );
-  expect(resolveRenderer({ ...caps, officialEmbedding: false }, false)).toBe(
+  expect(resolveRenderer({ ...caps, publishedMarkup: false }, false)).toBe(
     "unavailable",
   );
 });

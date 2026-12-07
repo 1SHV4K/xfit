@@ -2,6 +2,10 @@
 
 Phase 0 is a local-first browser extension experiment for organizing individual post links inside X Bookmarks. Development and production start with an empty **Local bookmarks** library on a fresh install. Paste an individual permalink copied from X to begin. Counts describe only locally recorded links. Five synthetic examples are seeded only in the fixture library.
 
+## Direct iframe decision
+
+X Publish supplies widget markup for the tested public posts. The official widget creates an X-hosted iframe, but a supported standalone post/video iframe interface could not be established. Production offers publisher text, local reassignment/removal and same-tab opening. Select **Protected post · keep preview local** when recording a known protected reference. [Decision matrix](docs/feasibility-report.md#authenticated-csp-and-direct-official-frames) · [Authenticated test](docs/manual-testing.md#authenticated-direct-frame-decision-check)
+
 ## Getting started
 
 Use Node 26 and pnpm 12.26.0 (the tested toolchain). Run from this directory.

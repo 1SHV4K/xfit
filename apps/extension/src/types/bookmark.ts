@@ -5,5 +5,6 @@ export interface ExperimentalBookmark {
   source: "manual" | "fixture" | "legacy";
   categoryId: string | null;
   title?: string;
+  localOnly?: boolean;
   discoveredAt: number;
 }

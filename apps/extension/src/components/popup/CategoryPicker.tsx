@@ -1,3 +1,4 @@
+import { useState } from "react";
 import { usePopupAnchor } from "./PopupAnchor";
 import { CategoryPickerItem } from "./CategoryPickerItem";
 import { categories } from "../../types/category";
@@ -9,8 +10,9 @@ export function CategoryPicker({
 }: {
   anchor: HTMLElement;
   close: () => void;
-  choose: (id: string | null) => void;
+  choose: (id: string | null, localOnly: boolean) => void;
 }) {
+  const [localOnly, setLocalOnly] = useState(false);
   const ref = usePopupAnchor(anchor, close);
   return (
     <div
@@ -39,7 +41,7 @@ export function CategoryPicker({
         <CategoryPickerItem
           key={c.id}
           label={c.name}
-          select={() => choose(c.id)}
+          select={() => choose(c.id, localOnly)}
         />
       ))}
       <button disabled title="Mock categories in Phase 0">
@@ -47,8 +49,16 @@ export function CategoryPicker({
       </button>
       <CategoryPickerItem
         label="Keep Uncategorized"
-        select={() => choose(null)}
+        select={() => choose(null, localOnly)}
       />
+      <label>
+        <input
+          type="checkbox"
+          checked={localOnly}
+          onChange={(event) => setLocalOnly(event.target.checked)}
+        />{" "}
+        Protected post · keep preview local
+      </label>
     </div>
   );
 }

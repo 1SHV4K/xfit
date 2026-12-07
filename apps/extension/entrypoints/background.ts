@@ -56,6 +56,7 @@ export default defineBackground(() => {
               message.url,
               message.categoryId,
               message.title,
+              message.localOnly,
             );
           case "MOVE":
             return repo.moveBookmark(message.postId, message.categoryId);

@@ -39,13 +39,25 @@ try {
       const page = await context.newPage();
       const issues = new Set();
       const framePolicies = [];
-      if (inspect) page.on("response", async response => {
-        if (response.request().resourceType() !== "document" || new URL(response.url()).origin === origin) return;
-        const csp = await response.headerValue("content-security-policy");
-        framePolicies.push({origin:new URL(response.url()).origin, status:response.status,
-          ancestors:csp?.split(";").map(s=>s.trim()).find(s=>s.startsWith("frame-ancestors "))??null,
-          xFrameOptions:await response.headerValue("x-frame-options")});
-      });
+      if (inspect)
+        page.on("response", async (response) => {
+          if (
+            response.request().resourceType() !== "document" ||
+            new URL(response.url()).origin === origin
+          )
+            return;
+          const csp = await response.headerValue("content-security-policy");
+          framePolicies.push({
+            origin: new URL(response.url()).origin,
+            status: response.status(),
+            ancestors:
+              csp
+                ?.split(";")
+                .map((s) => s.trim())
+                .find((s) => s.startsWith("frame-ancestors ")) ?? null,
+            xFrameOptions: await response.headerValue("x-frame-options"),
+          });
+        });
       function endpoint(url) {
         const u = new URL(url);
         return u.origin + u.pathname;
@@ -156,7 +168,19 @@ try {
         JSON.stringify({
           ...result,
           tabs: context.pages().length,
-          ...(inspect ? { widgetFrames:await page.locator("#post iframe").evaluateAll(frames=>frames.map(f=>({origin:new URL(f.src).origin,title:f.title}))), framePolicies } : {}),
+          ...(inspect
+            ? {
+                widgetFrames: await page
+                  .locator("#post iframe")
+                  .evaluateAll((frames) =>
+                    frames.map((f) => ({
+                      origin: new URL(f.src).origin,
+                      title: f.title,
+                    })),
+                  ),
+                framePolicies,
+              }
+            : {}),
           issues: [...issues],
         }),
       );

@@ -1,8 +1,32 @@
 # Phase 0 feasibility report
 
-**PHASE 0 REQUIRES FURTHER VALIDATION** · 6 December 2026
+**CORE PRODUCT REQUIREMENT BLOCKED** · 6 December 2026
 
-The [latest inline media results](#inline-media-revalidation) cover successful genuine image and video playback tests on ordinary and isolated web origins, the public X framing restriction, and the current completion gate.
+## Authenticated CSP and direct official frames
+
+The supplied authenticated excerpt allows frames from `https://platform.twitter.com` and `https://platform.x.com`. The user reports that the Cloudflare Pages origin is excluded, that the widget hosts are not explicitly listed in `script-src`, and that `*.twimg.com` resources are permitted for images and media. The attachment contains an ellipsis and a summary rather than a complete raw header. The explicit `frame-src` governs frame destinations ahead of the `child-src` and `default-src` fallbacks. Neither that directive nor the media allowlist grants permission to execute the publisher script in the parent. [MDN frame-src](https://developer.mozilla.org/en-US/docs/Web/HTTP/Reference/Headers/Content-Security-Policy/frame-src)
+
+X documents publisher markup, oEmbed and the JavaScript widget factory. Its supported rich-post workflow initializes the widget in the embedding page. All three genuine public samples returned HTTP 200 from X Publish. Each supplied a blockquote and a script from platform.x.com. None supplied an iframe. Inspection of the SpaceX post after calling the documented factory showed one post iframe titled **X Post**, served from platform.twitter.com. At a 380-pixel viewport the author and text appeared, the player fit, the video clock advanced after a Play click, and one tab stayed open. The observed platform document responses had neither a frame-ancestors directive nor an X-Frame-Options header. Those observations describe these responses only. The earlier NASA test verified a decoded photo from X's media host. [X Publish](https://publish.x.com/) · [X embedded posts](https://docs.x.com/x-for-websites/embedded-posts/overview) · [Parameter reference](https://docs.x.com/x-for-websites/embedded-posts/guides/embedded-tweet-parameter-reference) · [X Help on media embeds](https://help.x.com/en/using-x/how-to-embed-a-post)
+
+**Decision.** No supported standalone post or video iframe interface was identified. X documents width, theme and widget initialization, but provides no standalone frame URL construction, readiness, resize or parent-message contract for these references in the reviewed materials. Whether the internal frame can operate independently is undetermined. The direct-frame proof of concept, authenticated placement and production queue integration were conditional on support and were not run. No Cloudflare deployment or feature flag was added.
+
+| Approach | Text / image / playable video | Placement on authenticated X | Historical coverage | Cost, security and maintenance |
+|---|---|---|---|---|
+| Native filtering | Fixture text and controls pass; original image/video nodes retained. Actual authenticated playback unverified. | Loaded-row matching is fixture-only. | Currently mounted rows only. | No paid API. Reliant on changing native DOM identity and continued policy review. |
+| Direct official X frame | No standalone result for any medium. Official widget-managed rendering works on a webpage. | Official origins allowed; direct placement unverified. | No supported mechanism established. | No paid API tested. Requires a documented provider interface before implementation. |
+| Static publisher preview | Genuine author and text verified for all three; photo and player absent. | Production adapter, authenticated end-to-end check outstanding. | Locally recorded references with available publisher markup. | No paid API. Script-free allowlisted markup; maintain parser, layout and per-post fallback. |
+| Cloudflare HTTPS renderer | Text, photo and clicked playback verified under a controlled parent using static assets. | Proposed independent origin excluded by reported authenticated policy. | Individually supplied, available public posts. | No deployment or hosting charge incurred. Separate origin, hosting/privacy obligations and provider maintenance. |
+| Extension-owned side panel | All media untested in this surface. | Would sit alongside X in browser UI. | Coverage and publisher support unverified. | No cost measured. Would require its own permission, isolated rendering feasibility test and MV3 review. |
+
+### Final Phase 0 gate
+
+- **Verified:** supplied authenticated CSP findings reviewed; widget origin identified; no documented direct interface found; genuine public text, photo and clicked video in supported web-widget contexts; no automatic tabs in the media test; no paid API or security bypass.
+- **Verified in extension tests:** queue batching and concurrency, stale-work cancellation, per-post fallback, exclusive and empty categories, native restoration, Likes isolation, host recovery and same-tab navigation. Production requests only storage and matches HTTPS x.com.
+- **Verification commands:** frozen pnpm install, typecheck, unit tests, development/production/fixture builds, and unpacked browser suites. The privacy and removal regression verifies a marked protected reference receives zero publisher requests, while a purported iframe response from either an official or unrelated origin produces no category frame.
+- **Unverified:** authenticated rich placement and live native matching/playback. Direct iframe lifecycle and sizing have no supported contract to validate. Existing external-frame timeout, sizing, cleanup and stale-response tests apply to the earlier isolated experiment only.
+- **Constraint to change:** permit an explicit rich viewing surface outside the X document, or obtain a supported X rich-embed interface usable within History. Accepting only currently loaded native rows would narrow historical coverage and still require authenticated validation.
+
+The remaining sections preserve earlier Phase 0 experiments and their results.
 
 ## Categorized feed validation
 

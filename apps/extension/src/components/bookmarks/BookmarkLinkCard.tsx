@@ -9,10 +9,12 @@ export function BookmarkLinkCard({
   row,
   result,
   move,
+  remove,
 }: {
   row: ExperimentalBookmark;
   result?: EmbedResult | "loading" | "error";
   move: MoveBookmark;
+  remove: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -31,6 +33,7 @@ export function BookmarkLinkCard({
     loading: "Loading public post…",
     error: "Preview could not load.",
     unsupported: "Unsupported preview.",
+    "local-only": "Protected post · local reference only.",
     inaccessible: "X Publish denied access to this preview.",
     unavailable: "X Publish has no preview for this post.",
     rendered: "",
@@ -54,6 +57,9 @@ export function BookmarkLinkCard({
           ))}
         </select>
       </label>
+      <button onClick={() => remove(row.postId)}>
+        Remove from local library
+      </button>
     </li>
   );
 }

@@ -129,3 +129,20 @@ it("excludes only exact known v1 sample pairs from the copy and leaves the archi
   ]);
   expect(input).toEqual([old, kept]);
 });
+
+it("retains local-only status across repeated saves and moves", async () => {
+  let stored: ExperimentalBookmark[] = [];
+  const repo = repository(
+    async () => stored,
+    async (rows) => {
+      stored = rows;
+    },
+  );
+  const url = "https://x.com/example/status/991";
+  await repo.saveBookmark(url, "programming", undefined, true);
+  await repo.saveBookmark(url, "ai");
+  await repo.moveBookmark("991", null);
+  expect(stored[0]?.localOnly).toBe(true);
+  await repo.removeBookmark("991");
+  expect(stored).toEqual([]);
+});

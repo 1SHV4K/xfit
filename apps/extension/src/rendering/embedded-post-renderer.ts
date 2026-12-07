@@ -5,13 +5,15 @@ export type EmbedResult =
   | { status: "rendered"; markup: DocumentFragment }
   | {
       status: "unavailable";
-      reason: "unsupported" | "inaccessible" | "unavailable" | "error";
+      reason:
+        "unsupported" | "inaccessible" | "unavailable" | "error" | "local-only";
     };
 
 export async function loadPublishedPost(
   row: ExperimentalBookmark,
   signal: AbortSignal,
 ): Promise<EmbedResult> {
+  if (row.localOnly) return { status: "unavailable", reason: "local-only" };
   const endpoint = new URL("https://publish.x.com/oembed");
   endpoint.search = new URLSearchParams({
     url: row.normalizedUrl,

@@ -67,16 +67,20 @@ export async function checkPreviewQueue(page) {
       .getByLabel("Post link")
       .fill("https://x.com/example/status/" + id);
     await host.getByRole("button", { name: "Categorize", exact: true }).click();
+    if (id === 991)
+      await host.getByRole("checkbox", { name: /Protected post/ }).check();
     await host
       .getByRole("dialog")
       .getByRole("button", { name: "Programming", exact: true })
       .click();
   }
+  const requested = [];
   let count = 0;
   await page.route("https://publish.x.com/oembed?**", async (route) => {
     const url = new URL(route.request().url()).searchParams.get("url");
     const id = url.split("/").pop();
     count++;
+    requested.push(id);
     const html =
       '<blockquote class="twitter-tweet"><p lang="en">Fixture post ' +
       id +
@@ -85,7 +89,16 @@ export async function checkPreviewQueue(page) {
       status: id === "994" ? 403 : id === "995" ? 404 : 200,
       contentType: "application/json",
       headers: { "Access-Control-Allow-Origin": "https://x.com" },
-      body: JSON.stringify({ url, type: "rich", html }),
+      body: JSON.stringify({
+        url,
+        type: "rich",
+        html:
+          id === "993"
+            ? '<iframe src="https://platform.twitter.com/"></iframe>'
+            : id === "992"
+              ? '<iframe src="https://renderer.invalid/"></iframe>'
+              : html,
+      }),
     });
   });
   await host.getByRole("button", { name: "Programming (7)" }).click();
@@ -99,6 +112,18 @@ export async function checkPreviewQueue(page) {
     .scrollIntoViewIfNeeded();
   await host.getByText("Fixture post 987").waitFor();
   assert.equal(await host.locator("li").count(), 7);
+  await host.getByText("Protected post · local reference only.").waitFor();
+  assert.equal(requested.includes("991"), false);
+  assert.equal(await host.locator("[data-preview=unsupported]").count(), 2);
+  assert.equal(await host.locator("iframe").count(), 0);
+  const protectedCard = host
+    .locator("li")
+    .filter({ hasText: "Protected post · local reference only." });
+  await protectedCard
+    .getByRole("button", { name: "Remove from local library" })
+    .click();
+  await host.getByRole("button", { name: "Programming (6)" }).waitFor();
+  assert.equal(await protectedCard.count(), 0);
   await host.getByRole("button", { name: "All Bookmarks" }).click();
   assert.equal(await host.locator("[data-preview]").count(), 0);
   console.log(

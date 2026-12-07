@@ -1,7 +1,7 @@
 export interface RenderingCapabilities {
   exclusiveFeed: boolean;
   nativeFiltering: boolean;
-  officialEmbedding: boolean;
+  publishedMarkup: boolean;
 }
 export function resolveRenderer(
   capabilities: RenderingCapabilities,
@@ -9,5 +9,5 @@ export function resolveRenderer(
 ) {
   if (!capabilities.exclusiveFeed) return "unavailable";
   if (capabilities.nativeFiltering && nativeMatch) return "native";
-  return capabilities.officialEmbedding ? "published-markup" : "unavailable";
+  return capabilities.publishedMarkup ? "published-markup" : "unavailable";
 }

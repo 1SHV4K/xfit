@@ -13,9 +13,11 @@ import {
 export function BookmarkList({
   rows,
   move,
+  remove,
 }: {
   rows: ExperimentalBookmark[];
   move: MoveBookmark;
+  remove: (id: string) => void;
 }) {
   const ordered = useMemo(() => orderedBookmarks(rows), [rows]);
   const [limit, setLimit] = useState(4);
@@ -59,6 +61,7 @@ export function BookmarkList({
             key={row.postId}
             row={row}
             move={move}
+            remove={remove}
             result={results.get(row.postId)}
           />
         ))}

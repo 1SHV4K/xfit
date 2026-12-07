@@ -6,12 +6,14 @@ import type { MoveBookmark } from "./BookmarkLinkCard";
 export function CategoryFeed({
   rows,
   move,
+  remove,
 }: {
   rows: ExperimentalBookmark[];
   move: MoveBookmark;
+  remove: (id: string) => void;
 }) {
   return rows.length ? (
-    <BookmarkList rows={rows} move={move} />
+    <BookmarkList rows={rows} move={move} remove={remove} />
   ) : (
     <EmptyState />
   );

@@ -80,19 +80,30 @@ export function repository(
   }
   return {
     getBookmarks: () => run(),
-    saveBookmark: (url: string, categoryId: Category, title?: string) =>
+    saveBookmark: (
+      url: string,
+      categoryId: Category,
+      title?: string,
+      localOnly = false,
+    ) =>
       run((rows) => {
         const next = record(
           url,
           categoryId,
           fixtureMode ? "fixture" : "manual",
         );
+        if (localOnly) next.localOnly = true;
         const label = title?.trim();
         if (label) next.title = label.slice(0, 160);
         return rows.some((row) => row.postId === next.postId)
           ? rows.map((row) =>
               row.postId === next.postId
-                ? { ...row, categoryId, title: next.title ?? row.title }
+                ? {
+                    ...row,
+                    ...(next.localOnly ? { localOnly: true } : {}),
+                    categoryId,
+                    title: next.title ?? row.title,
+                  }
                 : row,
             )
           : [...rows, next];

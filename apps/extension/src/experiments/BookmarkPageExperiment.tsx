@@ -164,12 +164,13 @@ export function BookmarkPageExperiment({
         <CategoryPicker
           anchor={picker.anchor}
           close={close}
-          choose={async (categoryId) => {
+          choose={async (categoryId, localOnly) => {
             try {
               await request({
                 type: "SAVE",
                 url: picker.url,
                 title: picker.title,
+                localOnly,
                 categoryId,
               });
               setError("");
@@ -215,6 +216,11 @@ export function BookmarkPageExperiment({
             <CategoryFeed
               key={selected ?? "uncategorized"}
               rows={renderer.links}
+              remove={(postId) => {
+                request({ type: "REMOVE", postId })
+                  .then(() => setError(""))
+                  .catch((e) => setError(String(e)));
+              }}
               move={(postId, categoryId) => {
                 request({ type: "MOVE", postId, categoryId })
                   .then(() => setError(""))

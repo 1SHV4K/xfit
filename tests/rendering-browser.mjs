@@ -22,12 +22,29 @@ export async function checkRendering(context, page, mode) {
       cell("404", "Unrelated synthetic post"),
     );
   });
+  const originals = await panel
+    .locator("article")
+    .first()
+    .evaluateHandle((article) => {
+      const image = document.createElement("img");
+      const video = document.createElement("video");
+      article.append(image, video);
+      return { article, image, video };
+    });
   const host = page.locator("x-bookmark-library");
   const count = context.pages().length;
   await host.getByRole("button", { name: "AI (4)", exact: true }).click();
   if (mode === "fixture") {
     await host.getByText("1 of 4 local references", { exact: false }).waitFor();
     assert.equal(await host.locator("li").count(), 3);
+    assert.ok(
+      await originals.evaluate(
+        ({ article, image, video }) =>
+          article.isConnected &&
+          article.querySelector("img") === image &&
+          article.querySelector("video") === video,
+      ),
+    );
     assert.equal(
       await panel.getByText("Unrelated synthetic post").isVisible(),
       false,

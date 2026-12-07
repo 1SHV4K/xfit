@@ -3,7 +3,13 @@ import { browser } from "wxt/browser";
 
 export type Command =
   | { type: "LIST" }
-  | { type: "SAVE"; url: string; title?: string; categoryId: string | null }
+  | {
+      type: "SAVE";
+      localOnly?: boolean;
+      url: string;
+      title?: string;
+      categoryId: string | null;
+    }
   | { type: "MOVE"; postId: string; categoryId: string | null }
   | { type: "REMOVE"; postId: string };
 export async function request(

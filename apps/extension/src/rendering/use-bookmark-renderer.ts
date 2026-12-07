@@ -51,7 +51,7 @@ export function useBookmarkRenderer(
             {
               exclusiveFeed: !!feed,
               nativeFiltering: native,
-              officialEmbedding: true,
+              publishedMarkup: true,
             },
             visible.includes(row.postId),
           ) === "published-markup",
