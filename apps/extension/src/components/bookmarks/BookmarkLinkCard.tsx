@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef } from "react";
 import type { EmbedResult } from "../../rendering/embedded-post-renderer";
 import { BookmarkPreview } from "./BookmarkPreview";
 import type { ExperimentalBookmark } from "../../types/bookmark";
-import { categories } from "../../types/category";
+import { useCategories } from "../LibraryCategories";
 
 export type MoveBookmark = (id: string, category: string | null) => void;
 export function BookmarkLinkCard({
@@ -16,6 +16,7 @@ export function BookmarkLinkCard({
   move: MoveBookmark;
   remove: (id: string) => void;
 }) {
+  const { categories } = useCategories();
   const container = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (result && typeof result === "object" && result.status === "rendered")

@@ -1,0 +1,277 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
+import { tmpdir, cpus, platform } from "node:os";
+import path from "node:path";
+const profile = await mkdtemp(path.join(tmpdir(), "xbm-db-test-")),
+  dir = path.resolve("apps/extension/.output/chrome-mv3");
+const launch = () =>
+  chromium.launchPersistentContext(profile, {
+    executablePath: chromium.executablePath(),
+    headless: true,
+    ignoreDefaultArgs: ["--disable-extensions"],
+    args: [`--load-extension=${dir}`, `--disable-extensions-except=${dir}`],
+  });
+let ctx = await launch();
+try {
+  const worker =
+    ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  const origin = new URL(worker.url()).origin.replace(
+    /^null$/,
+    worker.url().split("/").slice(0, 3).join("/"),
+  );
+  const legacy = [
+    {
+      postId: "19000000000000001234",
+      originalUrl: "https://x.com/example/status/19000000000000001234?s=2",
+      normalizedUrl: "https://x.com/example/status/19000000000000001234",
+      source: "manual",
+      discoveredAt: 51,
+      localOnly: true,
+      categoryId: "ai",
+    },
+  ];
+  await worker.evaluate(
+    (rows) => chrome.storage.local.set({ "phase0.library.v2": rows }),
+    legacy,
+  );
+  const bootstrap = await ctx.newPage();
+  await bootstrap.goto(origin + "/manifest.json");
+  const initialization = await bootstrap.evaluate(async () => {
+    const start = performance.now(),
+      r = await chrome.runtime.sendMessage({
+        type: "DATABASE",
+        account: null,
+        operation: { type: "ACTIVE" },
+      });
+    if (!r.ok) throw Error(r.error.message);
+    return performance.now() - start;
+  });
+  console.log(
+    "Cold initialization including one-row migration (ms)",
+    initialization,
+  );
+  await bootstrap.close();
+  const html = await readFile("tests/fixtures/history-page.html", "utf8");
+  await ctx.route("https://x.com/i/history", (r) =>
+    r.fulfill({ body: html, contentType: "text/html" }),
+  );
+  const a = await ctx.newPage(),
+    b = await ctx.newPage();
+  await a.goto("https://x.com/i/history");
+  await a.getByRole("button", { name: "Confirm local library" }).click();
+  await b.goto("https://x.com/i/history");
+  await b.getByRole("button", { name: "AI (1)" }).click();
+  await a.getByRole("button", { name: "AI (1)" }).click();
+  await a.getByLabel("Move to category").selectOption("programming");
+  await b.getByRole("button", { name: "Programming (1)" }).waitFor();
+  await b.reload();
+  await b.getByRole("button", { name: "Programming (1)" }).waitFor();
+  assert.deepEqual(
+    await worker.evaluate(
+      async () =>
+        (await chrome.storage.local.get("phase0.library.v2"))[
+          "phase0.library.v2"
+        ],
+    ),
+    legacy,
+  );
+  assert.ok(
+    await worker.evaluate(async () =>
+      (await indexedDB.databases()).some((d) => d.name === "XBookmarkManager"),
+    ),
+  );
+  assert.ok(
+    !(await a.evaluate(async () =>
+      (await indexedDB.databases()).some((d) => d.name === "XBookmarkManager"),
+    )),
+  );
+  const api = await ctx.newPage();
+  await api.goto(origin + "/manifest.json");
+  const send = (op) =>
+    api.evaluate(async (op) => {
+      const result = await chrome.runtime.sendMessage({
+        type: "DATABASE",
+        account: null,
+        operation: op,
+      });
+      if (!result.ok) throw Error(JSON.stringify(result.error));
+      return result.data;
+    }, op);
+  const revision = () =>
+    worker.evaluate(async () =>
+      Object.entries(await chrome.storage.local.get()).filter(([key]) =>
+        key.startsWith("library.changed."),
+      ),
+    );
+  const before = await revision();
+  await assert.rejects(
+    send({ type: "MOVE", postId: legacy[0].postId, categoryId: "bad" }),
+  );
+  assert.deepEqual(await revision(), before);
+  await b
+    .locator('[data-testid="AppTabBar_Profile_Link"]')
+    .evaluate((el) => (el.href = "/anotheruser"));
+  await b.getByRole("button", { name: "Confirm local library" }).waitFor();
+  assert.equal(
+    await b.getByRole("button", { name: "Programming (1)" }).count(),
+    0,
+  );
+  const lib = await send({ type: "ACTIVE" });
+  const cdp = await ctx.newCDPSession(api);
+  const versionStatus = (status) =>
+    new Promise((resolve, reject) => {
+      const timer = setTimeout(() => {
+        cdp.off("ServiceWorker.workerVersionUpdated", onVersion);
+        reject(Error("Worker did not reach " + status));
+      }, 8000);
+      function onVersion({ versions }) {
+        const v = versions.find(
+          (v) => v.scriptURL === worker.url() && v.runningStatus === status,
+        );
+        if (v) {
+          clearTimeout(timer);
+          cdp.off("ServiceWorker.workerVersionUpdated", onVersion);
+          resolve(v.versionId);
+        }
+      }
+      cdp.on("ServiceWorker.workerVersionUpdated", onVersion);
+    });
+  const running = versionStatus("running");
+  await cdp.send("ServiceWorker.enable");
+  const versionId = await running,
+    stopped = versionStatus("stopped");
+  await cdp.send("ServiceWorker.stopWorker", { versionId });
+  await stopped;
+  assert.equal((await send({ type: "ACTIVE" })).id, lib.id);
+  assert.equal(
+    (await send({ type: "GET", postId: legacy[0].postId })).previewPolicy,
+    "local-only",
+  );
+  console.log(
+    "PASS extension-origin migration, retained legacy source, two-tab update, refresh, worker stop and restart",
+  );
+  console.log(
+    "Benchmark",
+    platform(),
+    cpus()[0].model,
+    ctx.browser()?.version(),
+  );
+  for (const [n, k] of [
+    [100, 5],
+    [1000, 20],
+    [5000, 50],
+    [20000, 100],
+  ]) {
+    const result = await api.evaluate(
+      async ({ n, k }) => {
+        const clock = () => performance.now();
+        async function op(q) {
+          const r = await chrome.runtime.sendMessage({
+            type: "DATABASE",
+            account: null,
+            operation: q,
+          });
+          if (!r.ok) throw Error(r.error.message);
+          return r.data;
+        }
+        const start = clock(),
+          library = await op({
+            type: "CREATE_LIBRARY",
+            name: "Isolated benchmark",
+          }),
+          init = clock() - start,
+          libraryId = library.id;
+        const cats = [];
+        for (let i = 0; i < k; i++)
+          cats.push(
+            (
+              await op({
+                type: "CREATE_CATEGORY",
+                libraryId,
+                name: "Category " + i,
+              })
+            ).id,
+          );
+        const db = await new Promise((resolve) => {
+          const r = indexedDB.open("XBookmarkManager");
+          r.onsuccess = () => resolve(r.result);
+        });
+        await new Promise((resolve, reject) => {
+          const tx = db.transaction("bookmarks", "readwrite");
+          tx.oncomplete = resolve;
+          tx.onerror = reject;
+          for (let i = 1; i <= n; i++) {
+            const postId = String(i),
+              url = "https://x.com/example/status/" + postId;
+            tx.objectStore("bookmarks").add({
+              libraryId,
+              postId,
+              categoryId: cats[i % k],
+              originalUrl: url,
+              normalizedUrl: url,
+              savedAt: null,
+              savedOrder: -1,
+              createdAt: 1,
+              updatedAt: 1,
+              discoveredAt: i,
+              source: "import",
+              previewPolicy: "local-only",
+            });
+          }
+        });
+        db.close();
+        const result = { n, k, createLibraryMs: init };
+        async function measure(key, q) {
+          const t = clock(),
+            v = await op({ ...q, libraryId });
+          result[key] = Math.round((clock() - t) * 10) / 10;
+          return v;
+        }
+        await measure("categories", { type: "CATEGORIES" });
+        await measure("get", { type: "GET", postId: "1" });
+        await measure("counts", { type: "COUNTS" });
+        const p = await measure("firstPage", { type: "PAGE", limit: 25 });
+        await measure("nextPage", {
+          type: "PAGE",
+          limit: 25,
+          cursor: p.cursor,
+        });
+        await measure("categoryPage", {
+          type: "PAGE",
+          limit: 25,
+          categoryId: cats[0],
+        });
+        await measure("view", { type: "VIEW", categoryId: cats[0] });
+        await measure("move", {
+          type: "MOVE",
+          postId: "1",
+          categoryId: cats[0],
+        });
+        await measure("deleteCategory", {
+          type: "DELETE_CATEGORY",
+          categoryId: cats[0],
+        });
+        return result;
+      },
+      { n, k },
+    );
+    console.log(JSON.stringify(result));
+  }
+  await ctx.close();
+  ctx = await launch();
+  const reopened = await ctx.newPage();
+  await reopened.goto(origin + "/manifest.json");
+  const result = await reopened.evaluate(async () =>
+    chrome.runtime.sendMessage({
+      type: "DATABASE",
+      account: null,
+      operation: { type: "COUNTS" },
+    }),
+  );
+  assert.equal(result.data.byCategory.programming, 1);
+  console.log("PASS browser restart persistence");
+} finally {
+  await ctx.close();
+  await rm(profile, { recursive: true, force: true });
+}

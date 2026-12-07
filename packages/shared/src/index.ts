@@ -1,0 +1,165 @@
+import { z } from "zod";
+export const ALL_BOOKMARKS_VIEW = "__all__";
+export const UNCATEGORIZED_ID = "__uncategorized__";
+export const postId = z.string().regex(/^[1-9]\d{0,19}$/);
+const id = z.string().min(1).max(128);
+const time = z.number().int().nonnegative();
+export const identitySchema = z.object({
+  installationId: z.uuid(),
+  ownerId: z.uuid(),
+  createdAt: time,
+  defaultLibraryId: z.uuid(),
+});
+export type Identity = z.infer<typeof identitySchema>;
+const name = z.string().trim().min(1).max(80);
+const username = z.string().regex(/^[A-Za-z0-9_]{1,15}$/);
+const fields = {
+  color: z
+    .string()
+    .regex(/^#[0-9a-f]{6}$/i)
+    .optional(),
+  description: z.string().trim().max(500).optional(),
+};
+export const librarySchema = z.object({
+  id,
+  ownerId: id,
+  name,
+  xUsername: username.optional(),
+  createdAt: time,
+  updatedAt: time,
+});
+export const categorySchema = z.object({
+  id,
+  libraryId: id,
+  name,
+  normalizedName: name,
+  ...fields,
+  createdAt: time,
+  updatedAt: time,
+});
+export const bookmarkSchema = z.object({
+  libraryId: id,
+  postId,
+  originalUrl: z.string(),
+  normalizedUrl: z.string(),
+  categoryId: id,
+  title: z.string().max(160).optional(),
+  source: z.enum(["manual", "migration", "import", "supported-interaction"]),
+  previewPolicy: z.enum(["local-only", "public-preview-allowed"]),
+  savedAt: time.nullable(),
+  savedOrder: z.number(),
+  discoveredAt: time,
+  createdAt: time,
+  updatedAt: time,
+});
+export type Library = z.infer<typeof librarySchema>;
+export type Category = z.infer<typeof categorySchema>;
+export type Bookmark = z.infer<typeof bookmarkSchema>;
+const scoped = { libraryId: id.optional() };
+const query = {
+  categoryId: id.optional(),
+  sort: z
+    .enum([
+      "discovered-newest",
+      "discovered-oldest",
+      "saved-newest",
+      "saved-oldest",
+    ])
+    .default("discovered-newest"),
+  limit: z.number().int().min(1).max(200).default(50),
+  cursor: z.string().max(1024).optional(),
+};
+export const operation = z.discriminatedUnion("type", [
+  z.strictObject({ type: z.literal("LIBRARIES") }),
+  z.strictObject({
+    type: z.literal("CREATE_LIBRARY"),
+    name,
+    xUsername: username.optional(),
+  }),
+  z.strictObject({
+    type: z.literal("UPDATE_LIBRARY"),
+    libraryId: id,
+    name,
+    xUsername: username.optional(),
+  }),
+  z.strictObject({ type: z.literal("ACTIVE"), ...scoped }),
+  z.strictObject({ type: z.literal("CATEGORIES"), ...scoped }),
+  z.strictObject({ type: z.literal("COUNTS"), ...scoped }),
+  z.strictObject({
+    type: z.literal("CREATE_CATEGORY"),
+    ...scoped,
+    name,
+    ...fields,
+  }),
+  z.strictObject({
+    type: z.literal("RENAME_CATEGORY"),
+    ...scoped,
+    categoryId: id,
+    name,
+    ...fields,
+  }),
+  z.strictObject({
+    type: z.literal("DELETE_CATEGORY"),
+    ...scoped,
+    categoryId: id,
+  }),
+  z.strictObject({
+    type: z.literal("SAVE"),
+    ...scoped,
+    url: z.string().max(8192),
+    categoryId: id.nullable().optional(),
+    title: z.string().max(160).optional(),
+    localOnly: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.literal("MOVE"),
+    ...scoped,
+    postId,
+    categoryId: id.nullable(),
+  }),
+  z.strictObject({ type: z.literal("REMOVE"), ...scoped, postId }),
+  z.strictObject({ type: z.literal("GET"), ...scoped, postId }),
+  z.strictObject({ type: z.literal("PAGE"), ...scoped, ...query }),
+  z.strictObject({ type: z.literal("VIEW"), ...scoped, categoryId: id }),
+]);
+export const envelope = z.strictObject({
+  type: z.literal("DATABASE"),
+  account: username.nullable(),
+  confirm: z.boolean().optional(),
+  operation,
+});
+export type Operation = z.infer<typeof operation>;
+export type PageQuery = Extract<Operation, { type: "PAGE" }>;
+export interface Counts {
+  total: number;
+  uncategorized: number;
+  custom: number;
+  byCategory: Record<string, number>;
+}
+export interface View {
+  libraryId: string;
+  categories: Category[];
+  counts: Counts;
+  bookmarks: Bookmark[];
+}
+export type ServiceResponse<T> =
+  | { ok: true; data: T }
+  | { ok: false; error: { code: string; message: string } };
+
+export interface OperationResults {
+  ACTIVE: Library;
+  LIBRARIES: Library[];
+  CREATE_LIBRARY: Library;
+  UPDATE_LIBRARY: Library;
+  CATEGORIES: Category[];
+  COUNTS: Counts;
+  VIEW: View;
+  CREATE_CATEGORY: Category;
+  RENAME_CATEGORY: Category;
+  DELETE_CATEGORY: null;
+  GET: Bookmark | null;
+  SAVE: Bookmark;
+  MOVE: null;
+  REMOVE: null;
+  PAGE: { rows: Bookmark[]; cursor: string | null };
+}

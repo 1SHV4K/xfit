@@ -93,10 +93,12 @@ try {
     }
   }
   await button("Programming (2)").click();
+  await host.locator("li").nth(1).waitFor();
   assert.equal(await host.locator("li").count(), 2);
   assert.equal(await native.isVisible(), false);
   await host.getByLabel("Move to category").first().selectOption("ai");
   await button("AI (2)").click();
+  await host.locator("li").nth(1).waitFor();
   assert.equal(await host.locator("li").count(), 2);
   await button("Programming (1)").waitFor();
   assert.equal(page.url(), "https://x.com/i/bookmarks");

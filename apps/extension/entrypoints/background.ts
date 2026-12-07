@@ -1,79 +1,90 @@
-import {
-  categoryReturn,
-  type ReturnMessage,
-} from "../src/storage/category-return";
-import type { ExperimentalBookmark } from "../src/types/bookmark";
 import { browser } from "wxt/browser";
-import {
-  libraryKey,
-  repository,
-  legacyKey,
-  migrateLegacy,
-  fixtureMode,
-  fixtureRecords,
-  type LegacyBookmark,
-} from "../src/storage/experimental.repository";
-import { validMessage, type Command } from "../src/storage/messages";
+import { envelope, type Identity } from "@xbm/shared";
+import { Database, StorageError, failure } from "../src/storage/database";
+import { initialize, legacyKeys } from "../src/storage/migration";
+import { execute, mutates } from "../src/services/library-engine";
+import { bindAccount } from "../src/services/library";
+import { categoryReturn } from "../src/storage/category-return";
+import { validMessage } from "../src/storage/messages";
 
 export default defineBackground(() => {
-  const repo = repository(
-    async () =>
-      (await browser.storage.local.get(libraryKey))[libraryKey] as
-        ExperimentalBookmark[] | undefined,
-    (rows) => browser.storage.local.set({ [libraryKey]: rows }),
-    async () =>
-      fixtureMode
-        ? fixtureRecords()
-        : migrateLegacy(
-            ((await browser.storage.local.get(legacyKey))[legacyKey] ??
-              []) as LegacyBookmark[],
-          ),
+  const fixture = import.meta.env.MODE === "fixture";
+  const db = new Database(
+    fixture ? "XBookmarkManagerFixture" : "XBookmarkManager",
   );
-  browser.runtime.onMessage.addListener(
-    (message: Command | ReturnMessage | { type: "PING" }, sender, respond) => {
-      if (sender.id !== browser.runtime.id) return;
-      if (!validMessage(message)) {
-        respond({ error: "Invalid extension command." });
-        return;
-      }
-      if (message.type === "PING") {
-        respond("PONG");
-        return;
-      }
-      if (
-        message.type === "REMEMBER_RETURN" ||
-        message.type === "READ_RETURN"
-      ) {
-        if (sender.tab?.id === undefined) return;
-        categoryReturn(message, sender.tab.id).then(
-          (value) => respond(value ?? null),
-          () => respond(null),
-        );
-        return true;
-      }
-      const operation = (() => {
-        switch (message.type) {
-          case "LIST":
-            return repo.getBookmarks();
-          case "SAVE":
-            return repo.saveBookmark(
-              message.url,
-              message.categoryId,
-              message.title,
-              message.localOnly,
-            );
-          case "MOVE":
-            return repo.moveBookmark(message.postId, message.categoryId);
-          case "REMOVE":
-            return repo.removeBookmark(message.postId);
-        }
-      })();
-      if (!operation) return;
-      operation.then(
-        (rows) => respond({ rows }),
-        (error) => respond({ error: String(error) }),
+  let ready: Promise<Identity> | undefined;
+  function init() {
+    return (ready ??= initialize(
+      db,
+      () => browser.storage.local.get(legacyKeys),
+      fixture,
+    ).catch((e) => {
+      ready = undefined;
+      throw e;
+    }));
+  }
+  browser.runtime.onMessage.addListener((raw, sender, respond) => {
+    if (sender.id !== browser.runtime.id || !sender.url) return;
+    const extension = sender.url.startsWith(browser.runtime.getURL("/"));
+    if (
+      !extension &&
+      (sender.frameId !== 0 || new URL(sender.url).origin !== "https://x.com")
+    )
+      return;
+    if (raw?.type === "PING") {
+      respond("PONG");
+      return;
+    }
+    if (
+      validMessage(raw) &&
+      (raw.type === "READ_RETURN" || raw.type === "REMEMBER_RETURN") &&
+      sender.tab?.id !== undefined
+    ) {
+      categoryReturn(raw, sender.tab.id).then(
+        (v) => respond(v ?? null),
+        () => respond(null),
       );
       return true;
-    },
-  );
+    }
+    const parsed = envelope.safeParse(raw);
+    if (!parsed.success) {
+      respond({
+        ok: false,
+        error: { code: "INVALID_INPUT", message: "Invalid library command." },
+      });
+      return;
+    }
+    async function handle() {
+      const { account, confirm, operation: q } = parsed.data!;
+      const identity = await init();
+      if (
+        !extension &&
+        ["LIBRARIES", "CREATE_LIBRARY", "UPDATE_LIBRARY"].includes(q.type)
+      )
+        throw new StorageError(
+          "ACCESS_DENIED",
+          "Library management requires an extension page.",
+        );
+      const libraryId = extension
+        ? ("libraryId" in q && q.libraryId) || identity.defaultLibraryId
+        : await bindAccount(db, identity, account, !!confirm, fixture);
+      if ("libraryId" in q && q.libraryId && q.libraryId !== libraryId)
+        throw new StorageError("ACCESS_DENIED", "Library context changed.");
+      const data = await execute(db, identity, libraryId, q);
+      if (mutates(q.type)) {
+        // Invalidation only. Readers reload committed data from IndexedDB.
+        await browser.storage.local
+          .set({ ["library.changed." + libraryId]: crypto.randomUUID() })
+          .catch(() => {
+            console.warn("Library notification unavailable");
+          });
+      }
+      return data;
+    }
+    handle().then(
+      (data) => respond({ ok: true, data }),
+      (e) => respond({ ok: false, error: failure(e) }),
+    );
+    return true;
+  });
 });

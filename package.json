@@ -11,7 +11,8 @@
     "test:browser": "node tests/browser.mjs"
   },
   "devDependencies": {
-    "vitest": "latest",
-    "playwright-core": "latest"
+    "fake-indexeddb": "^6.2.9",
+    "playwright-core": "latest",
+    "vitest": "latest"
   }
 }

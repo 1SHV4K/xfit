@@ -10,15 +10,17 @@
     "typecheck": "wxt prepare && tsc --noEmit"
   },
   "dependencies": {
+    "@floating-ui/dom": "latest",
+    "@xbm/shared": "workspace:*",
+    "dexie": "^4.4.7",
     "react": "latest",
-    "react-dom": "latest",
-    "@floating-ui/dom": "latest"
+    "react-dom": "latest"
   },
   "devDependencies": {
-    "wxt": "latest",
+    "@types/react": "latest",
+    "@types/react-dom": "latest",
     "@wxt-dev/module-react": "latest",
     "typescript": "~5.9.3",
-    "@types/react": "latest",
-    "@types/react-dom": "latest"
+    "wxt": "latest"
   }
 }

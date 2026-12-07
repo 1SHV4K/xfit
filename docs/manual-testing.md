@@ -1,5 +1,15 @@
 # Manual testing
 
+## Phase 2 authenticated upgrade
+
+1. Before upgrading, record each local category count and identify the genuine AI bookmark privately. In this session the signed-in page showed one AI reference and zero in Programming, Startups and Uncategorized.
+2. In Chrome Extensions reload the existing unpacked **X Bookmark Manager** from `apps/extension/.output/chrome-mv3`. Keep the same profile and unpacked path. Refresh X History and choose Bookmarks. If the local-library prompt appears, check the active account before confirming.
+3. Compare counts to the baseline, open AI and verify the original assignment. Use All Bookmarks to locate the original native video while mounted. Select AI again, click Play and check its clock advances. An unmounted post may require locating it again.
+4. Open a second History tab in the same account. Move a genuine local reference to another existing category using its local preview controls. Verify both counts change in both tabs. Refresh both pages, verify persistence, then move the reference back to its original category.
+5. Scroll until the compact selector appears. Switch categories and check the first post, media controls and expanded navigation for overlap. Switch to Likes and return to All Bookmarks. Check that the native feed is restored and the URL stays on History.
+6. On the extension card open the service-worker inspector. In Application → IndexedDB inspect XBookmarkManager, the migration marker and the library/category/bookmark keys. In Extension Storage → Local verify the original phase0.library.v2 array and native validation setting still exist. Record counts and pass/fail locally. If initialization fails, retain the original installation and source array, record the error, and use Retry after resolving its cause.
+
+
 ## Phase 1 authenticated navigation acceptance
 
 1. Reload the **existing** unpacked extension in Chrome's Extensions page. Its production directory is `apps/extension/.output/chrome-mv3`. Refresh authenticated History, choose Bookmarks and All Bookmarks, and wait for posts.

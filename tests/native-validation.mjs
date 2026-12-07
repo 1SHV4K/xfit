@@ -106,6 +106,7 @@ try {
     .click();
   assert.equal(await page.locator("#bookmarks > article:visible").count(), 2);
   await host.getByRole("button", { name: "Programming (0)" }).click();
+  await page.locator("#bookmarks > article").first().waitFor({state:"hidden"});
   assert.equal(await page.locator("#bookmarks > article:visible").count(), 0);
   await host
     .getByRole("button", { name: "All Bookmarks", exact: true })

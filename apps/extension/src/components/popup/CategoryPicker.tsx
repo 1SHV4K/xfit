@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { usePopupAnchor } from "./PopupAnchor";
 import { CategoryPickerItem } from "./CategoryPickerItem";
-import { categories } from "../../types/category";
+import { useCategories } from "../LibraryCategories";
 
 export function CategoryPicker({
   anchor,
@@ -12,6 +12,7 @@ export function CategoryPicker({
   close: () => void;
   choose: (id: string | null, localOnly: boolean) => void;
 }) {
+  const { categories } = useCategories();
   const [localOnly, setLocalOnly] = useState(false);
   const ref = usePopupAnchor(anchor, close);
   return (

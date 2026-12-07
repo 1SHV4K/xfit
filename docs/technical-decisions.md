@@ -1,5 +1,7 @@
 # Technical decisions
 
+Phase 2 makes the background worker the sole production database writer. See the [schema, migration and ownership decisions](database.md).
+
 ## Phase 1 extension foundation
 
 The production page component in `src/components/BookmarkPage.tsx` owns selection, assignments and the renderer preference. Both category presentations consume one options list and call the same selection operation. Scroll state lives in `components/navigation/CategoryNavigation.tsx` so scrolling does not remount the feed. The compact popup uses the existing Floating UI anchor, collision handling and dismissal listeners. It restores selector focus on selection or Escape. Explicit top navigation scrolls the detected container. Switching a category preserves the current scroll position where the browser allows it, since a forced jump could recycle the matching player.

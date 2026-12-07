@@ -18,6 +18,7 @@ export async function checkHistory(page) {
     ),
   );
   await cards.click();
+  await host.locator("li").nth(3).waitFor();
   assert.equal(await host.locator("li").count(), 4);
   assert.equal(await feed.isVisible(), false);
   assert.equal(await likes.isVisible(), true);

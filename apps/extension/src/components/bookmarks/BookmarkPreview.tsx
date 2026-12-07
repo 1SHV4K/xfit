@@ -1,7 +1,7 @@
 import { browser } from "wxt/browser";
 import { historyEntryKey } from "../../storage/category-return";
 import type { ExperimentalBookmark } from "../../types/bookmark";
-import { categoryName } from "../../types/category";
+import { useCategories } from "../LibraryCategories";
 export function BookmarkPreview({
   row,
   published = false,
@@ -9,6 +9,7 @@ export function BookmarkPreview({
   row: ExperimentalBookmark;
   published?: boolean;
 }) {
+  const { categoryName } = useCategories();
   return (
     <>
       {(row.title || !published) && (

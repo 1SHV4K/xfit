@@ -1,7 +1,6 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
-import { categories, categoryName } from "../../types/category";
-import type { ExperimentalBookmark } from "../../types/bookmark";
+import { useCategories } from "../LibraryCategories";
 import { CategoryTab } from "../categories/CategoryTab";
 import { usePopupAnchor } from "../popup/PopupAnchor";
 import {
@@ -75,14 +74,13 @@ function SwitchPopup({
 }
 
 export function CategoryNavigation({
-  rows,
   selected,
   select,
 }: {
-  rows: ExperimentalBookmark[];
   selected: Id;
   select: (id: Id) => void;
 }) {
+  const { categories, categoryName, counts } = useCategories();
   const expanded = useRef<HTMLDivElement>(null);
   const [slot, setSlot] = useState<ShadowRoot | null>(null);
   const [compact, setCompact] = useState(false);
@@ -188,14 +186,15 @@ export function CategoryNavigation({
       dock.remove();
     };
   }, []);
-  const counts = new Map<Id, number>();
-  for (const row of rows)
-    counts.set(row.categoryId, (counts.get(row.categoryId) ?? 0) + 1);
   const options: Option[] = [
     { id: "all", label: "All Bookmarks" },
     ...[null, ...categories.map((c) => c.id)].map((id) => ({
       id,
-      label: categoryName(id) + " (" + (counts.get(id) ?? 0) + ")",
+      label:
+        categoryName(id) +
+        " (" +
+        (counts.byCategory[id ?? "__uncategorized__"] ?? 0) +
+        ")",
     })),
   ];
   return (
