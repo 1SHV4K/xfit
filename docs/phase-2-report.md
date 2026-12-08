@@ -34,6 +34,36 @@ The normal dataset met the movement and category query targets. Computing all co
 
 ## Acceptance boundary
 
-Database identity, owner and library isolation, migration, category deletion rollback, deduplication, privacy retention, cursor ordering and reactive UI integration passed automated checks. The signed-in page showed AI (1), Programming (0), Startups (0) and Uncategorized (0) when observed. The product owner previously confirmed Phase 1 playback and navigation. Migration of the genuine collection and playback after upgrading to this final production build have not been verified. Follow the [authenticated upgrade procedure](manual-testing.md#phase-2-authenticated-upgrade).
+Database identity, owner and library isolation, migration, category deletion rollback, deduplication, privacy retention, cursor ordering and reactive UI integration passed automated checks. The signed-in checks below cover the reloaded extension. Direct comparison of the genuine records and the stable migration marker still requires the extension service worker inspector.
 
 Local data can describe a post that X has unloaded. The native player remains available only for mounted posts. The native save-category popup, full management dialogs, authentication and synchronization remain deferred.
+
+## Authenticated acceptance run, December 8
+
+| Signed-in History state | AI | Programming | Startups | Uncategorized |
+|---|---:|---:|---:|---:|
+| Initial | 1 | 0 | 0 | 0 |
+| Moved, in both tabs | 0 | 1 | 0 | 0 |
+| Both tabs refreshed | 0 | 1 | 0 | 0 |
+| Restored, in both tabs | 1 | 0 | 0 | 0 |
+
+The All Bookmarks diagnostic showed three visible native articles. In AI it showed one matching row, one video, zero missing references and the same original video connected inside the matching row. The native Play control changed to Pause. In AI, two direct readings of the visible video showed 44.281 and 49.656 seconds with playback active. The extension host had zero publisher iframes. X still showed Bookmarked after the round trip. Category switching retained History, preserved the captured element and left the observed tab count unchanged.
+
+The expanded section ended at the first article's top (352.92 CSS pixels). Scrolling revealed the compact selector. Its popup opened with the restored counts. Escape and scroll-to-top returned to the expanded controls. Likes removed the category controls, Bookmarks restored them, and Home followed by Back returned one category interface.
+
+### Count-query remeasurement
+
+Isolated Chrome benchmark, same dataset dimensions and machine as above. Times are single worker round trips in milliseconds. A cold all-counts request precedes the first measured view. The move invalidates the cache before the next view.
+
+| Bookmarks | Previous view | New warm view | Cold counts | First view after move | Next category switch |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 8.4 | 5.5 | 5.4 | 7.3 | 4.5 |
+| 1,000 | 34.4 | 9.2 | 17.1 | 25.1 | 5.9 |
+| 5,000 | 47.4 | 8.1 | 95.6 | 84.9 | 6.8 |
+| 20,000 | 339.1 | 13.7 | 359.7 | 203.6 | 10.8 |
+
+Reran typecheck, all 30 unit tests, the three builds, all three unpacked browser modes, native-validation and storage-browser. All passed. The benchmark asserted the committed move was reflected in the rebuilt count. Production declares only storage permission and its X content-script match. No API integration was added.
+
+### Open acceptance evidence
+
+UI counts and successful moves establish the genuine assignment and persistence. The [read-only comparison](manual-testing.md#read-only-migration-comparison-in-the-signed-in-profile) checks stored identity, marker, legacy retention, string ID, original URL, discovery time, privacy preference and duplicates. A matching second report after reloading the same extension establishes marker stability. These direct checks are pending in the signed-in profile.

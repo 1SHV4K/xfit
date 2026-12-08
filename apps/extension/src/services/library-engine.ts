@@ -1,3 +1,4 @@
+import Dexie from "dexie";
 import { queryPage } from "../storage/repositories/bookmark-query";
 import {
   categoryByName,
@@ -9,12 +10,14 @@ import {
   UNCATEGORIZED_ID,
   type Bookmark,
   type Category,
+  type Counts,
   type Identity,
   type Operation,
 } from "@xbm/shared";
 import { normalizePostUrl, extractPostId } from "../utils/post-url";
 import { Database, StorageError } from "../storage/database";
 import { accessible, createLibrary } from "./library";
+const countCaches = new WeakMap<Database, Map<string, Counts>>();
 const reserved = new Set([
   "all",
   "all bookmarks",
@@ -45,6 +48,15 @@ export function execute(
     [db.libraries, db.categories, db.bookmarks],
     async () => {
       const library = await accessible(db, identity, libraryId);
+      let cache = countCaches.get(db);
+      if (!cache) {
+        cache = new Map<string, Counts>();
+        countCaches.set(db, cache);
+      }
+      const libraryCounts = cache;
+      if (mutates(q.type)) {
+        Dexie.currentTransaction!.on("complete", () => libraryCounts.delete(libraryId));
+      }
       const categories = () => categoriesByLibrary(db, libraryId);
       const category = (id: string) => categoryById(db, libraryId, id);
       const within = (id: string) =>
@@ -55,6 +67,8 @@ export function execute(
         return id;
       }
       async function counts(list: Category[]) {
+        const cached = libraryCounts.get(libraryId);
+        if (cached) return structuredClone(cached);
         const pairs = await Promise.all(
           [UNCATEGORIZED_ID, ...list.map((c) => c.id)].map(
             async (id) => [id, await within(id).count()] as const,
@@ -63,12 +77,14 @@ export function execute(
         const byCategory = Object.fromEntries(pairs);
         const uncategorized = byCategory[UNCATEGORIZED_ID]!,
           total = pairs.reduce((n, p) => n + p[1], 0);
-        return {
+        const result = {
           byCategory,
           uncategorized,
           total,
           custom: total - uncategorized,
         };
+        libraryCounts.set(libraryId, structuredClone(result));
+        return result;
       }
       const now = Date.now();
       switch (q.type) {

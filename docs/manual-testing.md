@@ -155,3 +155,60 @@ Deployment was not performed. If deployment is later authorized, open Cloudflare
 5. Switch to Likes and back. Confirm native restoration and a single category bar. Refresh and reselect the category to confirm persistence. Try **Open on X** and Back in the same tab. On a disposable reference, try **Remove from local library** and verify the local count changes and the X bookmark remains.
 6. For safe diagnostics, use the existing feed-boundary diagnostic above. Report the preview status and number of frames under the extension host. Production normally has zero. If a frame exists, report only its origin from the Elements/Frames panel. If Chrome reports a policy violation, record the effective directive name and blocked origin. Record an absent player, an initialized widget and advancing playback separately. There is no direct-frame readiness or timeout event in this production build. Share only these observations.
 7. To reproduce the origin inspection using a public sample, run `INSPECT_WIDGET_FRAME=1 node tests/web-renderer.mjs`. It runs only the video factory case and reports widget origin, title and framing response policy fields. Use the Playwright browser directory setting from the media guide if needed.
+
+## Read-only migration comparison in the signed-in profile
+
+Open `chrome://extensions`, find the existing **X Bookmark Manager** and click its **service worker** link. Run the following in that inspector's **Console** after the bookmark has been restored to AI. It uses a read-only transaction and returns counts, comparisons, and a digest of the migration marker. The bookmarks, URLs and account identifiers stay in Chrome.
+
+```js
+await (async () => {
+  const name = "XBookmarkManager";
+  if (!(await indexedDB.databases()).some(d => d.name === name))
+    return { databasePresent: false };
+  const read = req => new Promise((resolve, reject) => {
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+  const opening = indexedDB.open(name);
+  opening.onupgradeneeded = () => opening.transaction.abort();
+  const db = await read(opening);
+  try {
+    const keys = ["phase0.library.v2", "phase0.test-library.v1", "phase0.nativeValidation"];
+    const source = await chrome.storage.local.get(keys);
+    const legacy = source[keys[0]] ?? source[keys[1]];
+    const tx = db.transaction(["metadata", "libraries", "categories", "bookmarks", "settings"], "readonly");
+    const store = k => tx.objectStore(k);
+    const marker = await read(store("metadata").get("legacy-v1"));
+    if (!marker?.identity) return { databasePresent: true, markerPresent: false };
+    const { defaultLibraryId: id, ownerId, installationId } = marker.identity;
+    const range = IDBKeyRange.bound([id], [id, []]);
+    const [library, categories, rows, settings] = await Promise.all([
+      read(store("libraries").get(id)), read(store("categories").getAll(range)),
+      read(store("bookmarks").getAll(range)), read(store("settings").getAll())
+    ]);
+    const old = Array.isArray(legacy) && legacy.find(r => r.categoryId === "ai");
+    const row = old && rows.find(r => r.postId === old.postId);
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(JSON.stringify(marker)));
+    return JSON.stringify({
+      databasePresent: true, markerPresent: true,
+      markerDigest: Array.from(new Uint8Array(hash), b => b.toString(16).padStart(2, "0")).join(""),
+      imported: marker.imported, reassigned: marker.reassigned,
+      guestIdentity: Boolean(ownerId && installationId && id),
+      ownerMatches: Boolean(library && library.ownerId === ownerId),
+      accountBound: settings.some(s => s.key.startsWith("account.") && s.value === id),
+      legacyRows: Array.isArray(legacy) ? legacy.length : null, destinationRows: rows.length,
+      expectedCategories: categories.map(c => c.id).sort().join(",") === "ai,programming,startups",
+      uniqueNames: new Set(categories.map(c => c.normalizedName)).size === categories.length,
+      oneMatchingBookmark: Boolean(old && rows.filter(r => r.postId === old.postId).length === 1),
+      stringIdMatches: Boolean(row && typeof row.postId === "string" && row.postId === old.postId),
+      originalUrlMatches: Boolean(row && row.originalUrl === (old.originalUrl ?? old.url)),
+      discoveredAtMatches: Boolean(row && row.discoveredAt === old.discoveredAt),
+      preferenceMatches: Boolean(row && row.previewPolicy === (old.localOnly ? "local-only" : "public-preview-allowed")),
+      assignmentMatches: Boolean(row && row.categoryId === old.categoryId),
+      nativeEnabled: source[keys[2]] === true
+    });
+  } finally { db.close(); }
+})()
+```
+
+Save the result. Reload **the same extension card**, refresh History, wait for the category counts, reopen its service worker and run the comparison again. Compare the two reports. The marker digest should be identical, the row counts should both be one, and all the comparison flags should be true for the recorded baseline. This second reload also activates the count-cache build.

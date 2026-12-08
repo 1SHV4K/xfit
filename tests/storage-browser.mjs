@@ -248,6 +248,10 @@ try {
           postId: "1",
           categoryId: cats[0],
         });
+        const afterMove = await measure("viewAfterMove", { type: "VIEW", categoryId: cats[0] });
+        if (afterMove.counts.byCategory[cats[0]] !== n / k + 1)
+          throw Error("Stale count after move");
+        await measure("repeatView", { type: "VIEW", categoryId: cats[1] });
         await measure("deleteCategory", {
           type: "DELETE_CATEGORY",
           categoryId: cats[0],
