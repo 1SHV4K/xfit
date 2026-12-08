@@ -6,14 +6,15 @@ import {
 } from "../../rendering/native-category";
 import { discoverRows } from "../../rendering/native-row-discovery";
 import { findBookmarksPageContainer } from "../../integration/x/page-adapter";
-import type { ExperimentalBookmark } from "../../types/bookmark";
+import type { PostIdentity } from "../../rendering/native-row-discovery";
 
 interface Props {
   enabled: boolean;
   preview: boolean;
   mode: FeedMode;
   feed: HTMLElement | null;
-  assigned: ExperimentalBookmark[];
+  assigned: PostIdentity[];
+  total: number;
   beforeFiltering?:
     { feedVisible: boolean; visibleArticles: number } | undefined;
   active: NativeSummary | undefined;
@@ -25,6 +26,7 @@ export function NativeRendererDiagnostics({
   preview,
   mode,
   feed,
+  total,
   assigned,
   active,
   beforeFiltering,
@@ -35,17 +37,25 @@ export function NativeRendererDiagnostics({
   const [copyState, setCopyState] = useState("");
   const originalPlayer = useRef<WeakRef<HTMLVideoElement> | null>(null);
   function capture() {
-    const matches = discoverRows(findBookmarksPageContainer(), assigned).filter(row => row.match);
-    const videos = matches.flatMap(row => [...row.article.querySelectorAll("video")]);
-    if (mode === "all-native") originalPlayer.current = videos.length === 1 ? new WeakRef(videos[0]!) : null;
+    const matches = discoverRows(findBookmarksPageContainer(), assigned).filter(
+      (row) => row.match,
+    );
+    const videos = matches.flatMap((row) => [
+      ...row.article.querySelectorAll("video"),
+    ]);
+    if (mode === "all-native")
+      originalPlayer.current =
+        videos.length === 1 ? new WeakRef(videos[0]!) : null;
     const player = originalPlayer.current?.deref();
-    const originalVideo = player ? {
-      connected: player.isConnected,
-      inMatchingRow: videos.includes(player),
-      paused: player.paused,
-      seconds: Math.round(player.currentTime * 100) / 100,
-    } : null;
-    const facts = active ?? inspectNative(feed, assigned).summary;
+    const originalVideo = player
+      ? {
+          connected: player.isConnected,
+          inMatchingRow: videos.includes(player),
+          paused: player.paused,
+          seconds: Math.round(player.currentTime * 100) / 100,
+        }
+      : null;
+    const facts = active ?? inspectNative(feed, assigned, total).summary;
     const state = !enabled
       ? "native mode disabled"
       : preview

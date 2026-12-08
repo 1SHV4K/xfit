@@ -4,10 +4,10 @@ import {
   type NativeSummary,
   type FeedMode,
 } from "./native-category";
-import { resolveRenderer } from "./renderer-resolver";
+
 import { FeedVisibilityController } from "../integration/x/feed-visibility-controller";
 import { useMemo, useLayoutEffect, useState, useRef } from "react";
-import type { ExperimentalBookmark } from "../types/bookmark";
+import type { PostIdentity } from "./native-row-discovery";
 import { diagnostic } from "../integration/x/diagnostics";
 import { filterFixtureFeed } from "./native-feed-renderer";
 
@@ -15,8 +15,9 @@ export function useBookmarkRenderer(
   feed: HTMLElement | null,
   rowsOnly: boolean,
   selected: string | null,
-  rows: ExperimentalBookmark[],
+  rows: PostIdentity[],
   validateNative: boolean,
+  total: number,
 ) {
   const [visible, setVisible] = useState<string[]>([]);
   const transition = useMemo(
@@ -43,7 +44,7 @@ export function useBookmarkRenderer(
       const release = watchNativeCategory(
         feed,
         rows,
-        rowsOnly,
+        total,
         (ids, summary, beforeFiltering) => {
           setFailure(undefined);
           setScan({
@@ -76,6 +77,7 @@ export function useBookmarkRenderer(
     rowsOnly,
     fixtureNative,
     validateNative,
+    total,
     selected,
     rows,
   ]);
@@ -112,21 +114,6 @@ export function useBookmarkRenderer(
         window.scrollTo({ top: scrollY, behavior: "instant" });
     };
   }, [feed, hideFeed, rowsOnly]);
-  const missing = useMemo(
-    () =>
-      rows.filter(
-        (row) =>
-          resolveRenderer(
-            {
-              exclusiveFeed: !!feed,
-              nativeFiltering: native,
-              publishedMarkup: true,
-            },
-            visible.includes(row.postId),
-          ) === "published-markup",
-      ),
-    [rows, visible, native, feed],
-  );
   // Native mode follows X row order. Historical previews are an explicit alternate view.
   return {
     mode,
@@ -134,6 +121,5 @@ export function useBookmarkRenderer(
     scan: scanned ? scan : undefined,
     native,
     rendered: native ? (validateNative ? scan!.ids : visible) : [],
-    links: validateNative ? [] : missing,
   };
 }

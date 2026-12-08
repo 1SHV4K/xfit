@@ -16,10 +16,12 @@ import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
 import { useCallback, useEffect, useRef, useMemo, useState } from "react";
 import { browser } from "wxt/browser";
 import { CategoryNavigation } from "./navigation/CategoryNavigation";
-import { CategoryFeed } from "./bookmarks/CategoryFeed";
+import { SavedReferences } from "./bookmarks/SavedReferences";
+import { useMountedAssignments } from "../rendering/use-mounted-assignments";
+import { discoverRows } from "../rendering/native-row-discovery";
 import { CategoryPicker } from "./popup/CategoryPicker";
 import { observeFixtureSave } from "../integration/x/bookmark-button-adapter";
-import type { ExperimentalBookmark } from "../types/bookmark";
+
 import { extractPostId, normalizePostUrl } from "../utils/post-url";
 
 type PageProps = {
@@ -95,11 +97,11 @@ function LibraryPage({
   remember,
 }: PageProps & { account: string }) {
   const historyPage = isHistoryPage(new URL(location.href));
-  const [view, setView] = useState<{ data: View; selection: string | null }>();
+  const [view, setView] = useState<{ data: View }>();
   const [revision, refresh] = useState(0);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [selected, select] = useState<string | null>(initialCategory);
-  const libraryReady = !!view && view.selection === selected;
+  const libraryReady = !!view;
   const [nativeEnabled, setNativeEnabled] = useState<boolean | undefined>();
   const [diagnosticsUnlocked, setDiagnosticsUnlocked] = useState(false);
   const [preview, setPreview] = useState(false);
@@ -222,13 +224,10 @@ function LibraryPage({
     const load = async () => {
       const ticket = ++seq;
       try {
-        const categoryId =
-          selected === "all"
-            ? diagnosticsUnlocked || import.meta.env.MODE === "development"
-              ? "ai"
-              : ALL_BOOKMARKS_VIEW
-            : (selected ?? UNCATEGORIZED_ID);
-        const data = await call(account, { type: "VIEW", categoryId });
+        const data = await call(account, {
+          type: "VIEW",
+          categoryId: ALL_BOOKMARKS_VIEW,
+        });
         if (!live || ticket !== seq) return;
         if (
           knownCategories?.some(
@@ -243,13 +242,7 @@ function LibraryPage({
         knownCategories = data.categories;
         libraryId = data.libraryId;
         setNeedsConfirmation(false);
-        setView({ data, selection: selected });
-        if (
-          selected &&
-          selected !== "all" &&
-          !data.categories.some((c) => c.id === selected)
-        )
-          chooseCategory("all");
+        setView({ data });
       } catch (e) {
         if (live && ticket === seq) {
           setView(undefined);
@@ -281,21 +274,43 @@ function LibraryPage({
       browser.storage.onChanged.removeListener(changed);
       window.removeEventListener("focus", load);
     };
-  }, [selected, account, diagnosticsUnlocked, revision]);
-  const rows = useMemo<ExperimentalBookmark[]>(
-    () =>
-      view?.data.bookmarks.map((b) => ({
-        ...b,
-        categoryId: b.categoryId === UNCATEGORIZED_ID ? null : b.categoryId,
-        source: b.source === "migration" ? "legacy" : "manual",
-        localOnly: b.previewPolicy === "local-only",
-      })) ?? [],
-    [view],
-  );
+  }, [account, revision]);
+  useEffect(() => {
+    if (
+      view &&
+      selected &&
+      selected !== "all" &&
+      !view.data.categories.some((c) => c.id === selected)
+    )
+      chooseCategory("all");
+  }, [selected, view]);
+  const mounted = useMountedAssignments(account, view?.data, feed);
+  const categoryId = selected === "all" ? "ai" : (selected ?? UNCATEGORIZED_ID);
   const matches = useMemo(
-    () => (libraryReady && selected !== "all" ? rows : []),
-    [libraryReady, selected, rows],
+    () =>
+      Object.entries(mounted.map)
+        .filter(([, id]) => id === categoryId)
+        .map(([postId]) => ({ postId })),
+    [mounted.map, categoryId],
   );
+  const total = view?.data.counts.byCategory[categoryId] ?? 0;
+  const savedMode = preview || !nativeEnabled;
+  function locate(postId: string) {
+    const find = () => discoverRows(feed, []).find((r) => r.id === postId);
+    if (!find()) {
+      setError("This post is not currently mounted by X.");
+      return;
+    }
+    chooseCategory("all");
+    requestAnimationFrame(() => {
+      const row = find();
+      const link = row && primaryPermalink(row.article)?.link;
+      if (link) {
+        link.focus({ preventScroll: true });
+        link.scrollIntoView({ block: "center" });
+      } else setError("This post is no longer mounted by X.");
+    });
+  }
   const categoryName = (id: string | null) =>
     view?.data.categories.find((c) => c.id === id)?.name ?? "Uncategorized";
   const request = (op: Operation) =>
@@ -303,9 +318,12 @@ function LibraryPage({
   const renderer = useBookmarkRenderer(
     feed,
     rowsOnly,
-    libraryReady && nativeEnabled !== undefined ? selected : "all",
+    libraryReady && nativeEnabled !== undefined && (savedMode || mounted.ready)
+      ? selected
+      : "all",
     matches,
     nativeEnabled === true && !preview,
+    total,
   );
   useEffect(() => {
     if (!picking || !feed) return;
@@ -328,6 +346,7 @@ function LibraryPage({
     return () => feed.removeEventListener("click", choose, true);
   }, [picking, feed, selected]);
   function chooseCategory(id: string | null) {
+    setPreview(false);
     interacted.current = true;
     remember(id);
     select(id);
@@ -397,7 +416,8 @@ function LibraryPage({
               beforeFiltering={renderer.scan?.beforeFiltering}
               active={renderer.scan?.summary}
               previousHidden={renderer.scan?.previousHidden ?? false}
-              assigned={selected === "all" ? rows : matches}
+              total={total}
+              assigned={matches}
               setEnabled={async (enabled) => {
                 try {
                   await browser.storage.local.set({
@@ -416,8 +436,8 @@ function LibraryPage({
         {feed && libraryReady && (selected === "all" || renderer.native) && (
           <NativeCategorizeButton
             key={view.data.libraryId}
-            account={account}
             view={view.data}
+            assignments={mounted.map}
             feed={feed}
             choose={(anchor, timestamp, url) => {
               setPicker({ anchor, timestamp, url });
@@ -433,9 +453,9 @@ function LibraryPage({
               : "Categorize a native post"}
           </button>
         )}
-        {nativeEnabled && selected !== "all" && feed && (
+        {(nativeEnabled || !feed) && selected !== "all" && (
           <button onClick={() => setPreview(!preview)}>
-            {preview ? "Use native view" : "Use preview view"}
+            {preview ? "Native posts" : "Saved references"}
           </button>
         )}
         <div
@@ -555,15 +575,18 @@ function LibraryPage({
         {libraryReady && selected !== "all" && (
           <>
             <h3>
-              {categoryName(selected)} · {matches.length} saved
+              {categoryName(selected)} · {total} saved
             </h3>
-            {!feed && (
+            {selected === null && (
+              <small>Uncategorized counts locally recorded references.</small>
+            )}
+            {!feed && !preview && (
               <p>
                 Category view unavailable on this layout. Showing X’s native
                 bookmarks.
               </p>
             )}
-            {(!feed || !matches.length) && (
+            {(!feed || !total) && (
               <button
                 onClick={() => {
                   chooseCategory("all");
@@ -575,30 +598,51 @@ function LibraryPage({
             {nativeEnabled && !preview && feed && (
               <p>
                 {renderer.native
-                  ? renderer.rendered.length === matches.length
+                  ? renderer.rendered.length === total
                     ? null
-                    : `${renderer.rendered.length} of ${matches.length} saved posts are currently loaded by X.`
-                  : renderer.scan || renderer.failed
-                    ? "This layout cannot filter posts safely. Showing X’s native bookmarks."
-                    : "Checking native rows…"}
+                    : `${renderer.rendered.length} of ${total} saved posts are currently loaded by X.`
+                  : renderer.scan?.summary.reason === "no native articles found"
+                    ? "Waiting for X to load posts."
+                    : renderer.scan?.summary.unresolvedPrimaryIds
+                      ? "Some native post identities are ambiguous. Showing X’s native bookmarks."
+                      : renderer.scan || renderer.failed
+                        ? "This layout cannot filter posts safely. Showing X’s native bookmarks."
+                        : "Checking native rows…"}
               </p>
             )}
             {import.meta.env.MODE === "fixture" &&
               !nativeEnabled &&
               renderer.native && (
                 <p>
-                  {renderer.rendered.length} of {matches.length} local
-                  references in the loaded fixture feed. Other saved references
-                  appear as links.
+                  {renderer.rendered.length} of {total} local references in the
+                  loaded fixture feed. Other saved references appear as links.
                 </p>
               )}
-            {!matches.length && (
-              <p>No bookmarks in {categoryName(selected)} yet.</p>
+            {nativeEnabled && !preview && total > renderer.rendered.length && (
+              <button onClick={() => setPreview(true)}>
+                View all {total} saved references
+              </button>
             )}
-            {feed && renderer.links.length > 0 && (
-              <CategoryFeed
+            {feed && total > 0 && (
+              <button onClick={() => chooseCategory("all")}>
+                Browse all bookmarks
+              </button>
+            )}
+            {mounted.error && (
+              <p role="alert">
+                {mounted.error}{" "}
+                <button onClick={() => refresh((n) => n + 1)}>Retry</button>
+              </p>
+            )}
+            {!total && <p>No bookmarks in {categoryName(selected)} yet.</p>}
+            {savedMode && (feed || preview) && (
+              <SavedReferences
                 key={selected ?? "uncategorized"}
-                rows={renderer.links}
+                account={account}
+                view={view.data}
+                categoryId={categoryId}
+                locate={locate}
+                omit={renderer.native ? renderer.rendered : []}
                 remove={(postId) => {
                   request({ type: "REMOVE", postId })
                     .then(() => setError(""))

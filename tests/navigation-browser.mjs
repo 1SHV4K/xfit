@@ -72,7 +72,7 @@ export async function checkNavigation(page) {
   await tabs.click({ position: { x: 1, y: 1 } });
   await popup.waitFor({ state: "detached" });
   await switcher.click();
-  await popup.getByRole("button", { name: "All Bookmarks" }).focus();
+  await popup.getByRole("button", { name: "All Bookmarks", exact: true }).focus();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("Enter");
   await popup.waitFor({ state: "detached" });
@@ -83,7 +83,7 @@ export async function checkNavigation(page) {
     "true",
   );
   assert.equal(await page.evaluate(() => performance.timeOrigin), origin);
-  await host.getByRole("button", { name: "All Bookmarks" }).click();
+  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
   await down();
   await page.getByRole("button", { name: "Scroll to top" }).click();
   await switcher.waitFor({ state: "hidden" });

@@ -1,9 +1,6 @@
 import { expect, it, vi } from "vitest";
-import {
-  categoryQueue,
-  orderedBookmarks,
-} from "../apps/extension/src/rendering/category-render-queue";
-import { resolveRenderer } from "../apps/extension/src/rendering/renderer-resolver";
+import { categoryQueue } from "../apps/extension/src/rendering/category-render-queue";
+
 import type { ExperimentalBookmark } from "../apps/extension/src/types/bookmark";
 
 const rows: ExperimentalBookmark[] = Array.from({ length: 7 }, (_, i) => ({
@@ -14,17 +11,6 @@ const rows: ExperimentalBookmark[] = Array.from({ length: 7 }, (_, i) => ({
   normalizedUrl: "",
   originalUrl: "",
 }));
-it("deduplicates and preserves deterministic newest-first order", () => {
-  expect(orderedBookmarks([...rows, rows[0]!]).map((r) => r.postId)).toEqual([
-    "7",
-    "6",
-    "5",
-    "4",
-    "3",
-    "2",
-    "1",
-  ]);
-});
 it("limits concurrent loads, isolates failures and cancels stale work", async () => {
   const tasks: Array<{
     done: (value: string) => void;
@@ -60,19 +46,4 @@ it("limits concurrent loads, isolates failures and cancels stale work", async ()
   await tick();
   expect(tasks).toHaveLength(6);
   expect(notify).not.toHaveBeenCalledWith("5", "stale");
-});
-it("requires a safe boundary and uses native matching only when supported", () => {
-  const caps = {
-    exclusiveFeed: true,
-    nativeFiltering: true,
-    publishedMarkup: true,
-  };
-  expect(resolveRenderer(caps, true)).toBe("native");
-  expect(resolveRenderer(caps, false)).toBe("published-markup");
-  expect(resolveRenderer({ ...caps, exclusiveFeed: false }, true)).toBe(
-    "unavailable",
-  );
-  expect(resolveRenderer({ ...caps, publishedMarkup: false }, false)).toBe(
-    "unavailable",
-  );
 });

@@ -1,0 +1,124 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import path from "node:path";
+import { chromium } from "playwright-core";
+const directory = path.resolve("apps/extension/.output/chrome-mv3");
+const context = await chromium.launchPersistentContext("", {
+  executablePath: chromium.executablePath(),
+  headless: true,
+  ignoreDefaultArgs: ["--disable-extensions"],
+  args: [
+    `--load-extension=${directory}`,
+    `--disable-extensions-except=${directory}`,
+  ],
+});
+try {
+  const worker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker"));
+  const bootstrap = await context.newPage();
+  await bootstrap.goto(
+    worker.url().replace(/background\.js$/, "manifest.json"),
+  );
+  await bootstrap.evaluate(async () => {
+    async function send(operation) {
+      const result = await chrome.runtime.sendMessage({
+        type: "DATABASE",
+        account: null,
+        operation,
+      });
+      if (!result.ok) throw Error(result.error.message);
+      return result.data;
+    }
+    const cat = await send({ type: "CREATE_CATEGORY", name: "Research" });
+    for (let n = 1; n <= 35; n++)
+      await send({
+        type: "SAVE",
+        url: "https://x.com/example/status/" + n,
+        categoryId: cat.id,
+        title: "Reference " + n,
+        localOnly: true,
+      });
+    await send({
+      type: "SAVE",
+      url: "https://x.com/example/status/90",
+      title: "Outside",
+      localOnly: true,
+    });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(6000);
+  const html = await readFile("tests/fixtures/history-page.html", "utf8");
+  const article = (id) =>
+    `<article><div data-testid="User-Name"><a href="/example/status/${id}"><time>stamp</time></a></div><video controls></video><div role="group"><button data-testid="reply">Reply</button></div></article>`;
+  await page.route("https://x.com/i/history", (r) =>
+    r.fulfill({
+      contentType: "text/html",
+      body: html.replace(
+        "<article>Bookmark fixture post</article>",
+        article(1) + article(90),
+      ),
+    }),
+  );
+  let previews = 0;
+  await page.route("https://publish.x.com/**", (r) => {
+    previews++;
+    return r.abort();
+  });
+  await page.goto("https://x.com/i/history");
+  const host = page.locator("x-bookmark-library"),
+    button = (name) => host.getByRole("button", { name, exact: true });
+  await button("Confirm local library").click();
+  await button("Research (35)").click();
+  await host
+    .getByText("1 of 35 saved posts are currently loaded by X.")
+    .waitFor();
+  const video = await page
+    .locator("#bookmarks article")
+    .first()
+    .locator("video")
+    .elementHandle();
+  assert.ok(await video.evaluate((el) => el.checkVisibility()));
+  await button("View all 35 saved references").click();
+  await host.getByText("Reference 35", { exact: true }).waitFor();
+  await button("Load more references").click();
+  await host.getByText("End of local results").waitFor();
+  while (await button("Show more posts").count())
+    await button("Show more posts").click();
+  assert.equal(await host.locator("li").count(), 35);
+  const search = host.getByRole("searchbox");
+  await search.fill("absent");
+  await search.fill("reference 1");
+  await host.getByText("Reference 19", { exact: true }).waitFor();
+  await search.fill("Outside");
+  await host.getByText("No matching local references.").waitFor();
+  await host.getByLabel("Search scope").selectOption("library");
+  await host.getByText("Outside", { exact: true }).waitFor();
+  await button("Clear search").click();
+  await host
+    .getByLabel("Sort saved references")
+    .selectOption("discovered-oldest");
+  await host
+    .locator("li")
+    .first()
+    .getByText("Reference 1", { exact: true })
+    .waitFor();
+  await host
+    .locator("li")
+    .first()
+    .getByRole("button", { name: "Locate in loaded bookmarks" })
+    .click();
+  assert.equal(
+    await button("All Bookmarks").getAttribute("aria-pressed"),
+    "true",
+  );
+  assert.ok(
+    await video.evaluate((el) => el.isConnected && el.checkVisibility()),
+  );
+  assert.equal(previews, 0);
+  console.log(
+    "PASS membership beyond first page, availability, native video identity, 35 unique historical cards, search scopes, ordering, explicit locate and local-only privacy",
+  );
+} finally {
+  await context.close();
+}

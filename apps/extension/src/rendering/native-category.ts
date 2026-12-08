@@ -1,4 +1,4 @@
-import type { ExperimentalBookmark } from "../types/bookmark";
+import type { PostIdentity } from "./native-row-discovery";
 import { findBookmarksPageContainer } from "../integration/x/page-adapter";
 import { detectPageContext } from "../integration/x/history-adapter";
 import { discoverRows, rowBoundary } from "./native-row-discovery";
@@ -9,7 +9,8 @@ export type FeedMode =
   "all-native" | "native-category" | "preview-category" | "unavailable";
 export function inspectNative(
   feed: HTMLElement | null,
-  assigned: ExperimentalBookmark[],
+  assigned: PostIdentity[],
+  total = assigned.length,
 ) {
   const column = findBookmarksPageContainer();
   const context = detectPageContext(new URL(location.href), column).context;
@@ -116,12 +117,12 @@ export function inspectNative(
     identityReasons,
     resolvedPrimaryIds: identities,
     unresolvedPrimaryIds: rows.length - identities,
-    savedReferences: assigned.length,
+    savedReferences: total,
     stringReferenceIds: assigned.filter(
       (r) => typeof r.postId === "string" && /^[1-9]\d{0,19}$/.test(r.postId),
     ).length,
     matchingRows: matched.size,
-    missingReferences: assigned.length - matched.size,
+    missingReferences: Math.max(0, total - matched.size),
     videos: rows.reduce((n, r) => n + r.videos, 0),
     matchingVideos,
   };
@@ -138,8 +139,8 @@ export type NativeSummary = ReturnType<typeof inspectNative>["summary"];
 
 export function watchNativeCategory(
   feed: HTMLElement,
-  assigned: ExperimentalBookmark[],
-  rowsOnly: boolean,
+  assigned: PostIdentity[],
+  total: number,
   report: (
     ids: string[],
     summary: NativeSummary,
@@ -157,6 +158,7 @@ export function watchNativeCategory(
     const { summary, hide, matched, rows, list, keepCells } = inspectNative(
       feed,
       assigned,
+      total,
     );
     beforeFiltering ??= {
       feedVisible: summary.feedVisible,

@@ -1,10 +1,10 @@
-import type { ExperimentalBookmark } from "../types/bookmark";
+export type PostIdentity = { postId: string };
 import { extractPostId } from "../utils/post-url";
 import { inspectPrimary } from "./native-post-identity";
 
 export function discoverRows(
   column: HTMLElement | null,
-  assigned: ExperimentalBookmark[],
+  assigned: PostIdentity[],
 ) {
   const ids = new Set(assigned.map((row) => row.postId));
   const candidates = [
@@ -20,6 +20,7 @@ export function discoverRows(
     const id = ref && extractPostId(ref.url);
     return {
       article,
+      id,
       identityReason: reason,
       resolved: !!id,
       match: id && ids.has(id) ? id : null,

@@ -66,7 +66,7 @@ export async function checkRendering(context, page, mode) {
     await panel.waitFor({ state: "hidden" });
     assert.equal(await host.locator("li").count(), 4);
   }
-  await host.getByRole("button", { name: "All Bookmarks" }).click();
+  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
   assert.ok(await panel.getByText("Unrelated synthetic post").isVisible());
 
   // Test the alternative safe sibling boundary without a linked panel.

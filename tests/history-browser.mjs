@@ -22,7 +22,7 @@ export async function checkHistory(page) {
   assert.equal(await host.locator("li").count(), 4);
   assert.equal(await feed.isVisible(), false);
   assert.equal(await likes.isVisible(), true);
-  await host.getByRole("button", { name: "All Bookmarks" }).click();
+  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
   assert.equal(await feed.isVisible(), true);
   await cards.click();
   if (!(await host.getByLabel("Post link").isVisible()))

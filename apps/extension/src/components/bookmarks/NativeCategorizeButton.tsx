@@ -1,8 +1,8 @@
-import { useLayoutEffect, useEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { primaryPermalink } from "../../rendering/native-post-identity";
 import { extractPostId } from "../../utils/post-url";
-import { call } from "../../storage/client";
+
 import { PostCategoryControl } from "../categories/PostCategoryControl";
 import css from "../../../entrypoints/content/style.css?inline";
 import type { View } from "@xbm/shared";
@@ -86,21 +86,20 @@ function placement(article: HTMLElement, feed: HTMLElement) {
 }
 export function NativeCategorizeButton({
   feed,
-  account,
+
   view,
+  assignments,
   choose,
 }: {
   feed: HTMLElement;
-  account: string;
+
   view: View;
+  assignments: Record<string, string | null>;
   choose: (anchor: HTMLElement, link: HTMLAnchorElement, url: string) => void;
 }) {
   const [slots, setSlots] = useState<Slot[]>([]);
-  const [assignments, setAssignments] = useState<Record<string, string | null>>(
-    {},
-  );
   const [unsupported, setUnsupported] = useState(false);
-  const [issue, setIssue] = useState("");
+
   const latestView = useRef(view);
   latestView.current = view;
   useLayoutEffect(() => {
@@ -212,46 +211,6 @@ export function NativeCategorizeButton({
       for (const slot of owned.values()) slot.host.remove();
     };
   }, [feed]);
-  const ids = JSON.stringify([...new Set(slots.map((s) => s.id))].sort());
-  useEffect(() => {
-    let live = true;
-    async function load() {
-      const list: string[] = JSON.parse(ids),
-        result: Record<string, string | null> = Object.fromEntries(
-          list.map((id) => [id, null]),
-        );
-      for (let i = 0; i < list.length; i += 128) {
-        Object.assign(
-          result,
-          await call(account, {
-            type: "ASSIGNMENTS",
-            libraryId: view.libraryId,
-            postIds: list.slice(i, i + 128),
-          }),
-        );
-        if (!live) {
-          if (import.meta.env.MODE === "development")
-            console.debug(
-              "[X Bookmark Manager] Discarded stale assignment response",
-            );
-          return;
-        }
-      }
-      if (live) {
-        setAssignments(result);
-        setIssue("");
-      }
-    }
-    load().catch(() => {
-      if (live)
-        setIssue(
-          "Category assignments could not be loaded. Reopen this view to retry.",
-        );
-    });
-    return () => {
-      live = false;
-    };
-  }, [ids, view, account]);
   return (
     <>
       {unsupported && (
@@ -260,7 +219,7 @@ export function NativeCategorizeButton({
           timestamp picker or Add by link.
         </p>
       )}
-      {issue && <p role="alert">{issue}</p>}
+
       {slots.map((slot) =>
         createPortal(
           <PostCategoryControl

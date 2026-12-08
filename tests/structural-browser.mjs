@@ -124,7 +124,7 @@ export async function checkPreviewQueue(page) {
     .click();
   await host.getByRole("button", { name: "Programming (6)" }).waitFor();
   assert.equal(await protectedCard.count(), 0);
-  await host.getByRole("button", { name: "All Bookmarks" }).click();
+  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
   assert.equal(await host.locator("[data-preview]").count(), 0);
   console.log(
     "PASS public-markup fixture, individual 403/404, initial batch, scroll admission and cleanup",

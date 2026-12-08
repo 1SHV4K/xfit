@@ -372,3 +372,76 @@ it("keeps create-and-assign, ordering and lookup independent across two library 
     "908": b!.categoryId,
   });
 });
+
+it("searches only local library metadata with Unicode normalization, indexed scope and query-specific cursors", async () => {
+  const category = (await run({ type: "CREATE_CATEGORY", name: "動画" })) as {
+    id: string;
+  };
+  for (let i = 1; i <= 45; i++)
+    await run({
+      type: "SAVE",
+      categoryId: category.id,
+      url: url(String(i)),
+      title: i % 2 ? "ＴＥＳＴ" : "Other",
+    });
+  const other = await bindAccount(db, identity, "alice", true, false);
+  expect(other).toBe(lib);
+  const separate = await bindAccount(db, identity, "bob", true, false);
+  await run({ type: "SAVE", url: url("9999"), title: "Test" }, separate);
+  const read = (search: string, cursor?: string) =>
+    run({
+      type: "PAGE",
+      sort: "discovered-oldest",
+      limit: 10,
+      search,
+      categoryId: category.id,
+      cursor,
+    }) as Promise<{ rows: { postId: string }[]; cursor: string | null }>;
+  let cursor: string | undefined;
+  const ids: string[] = [];
+  do {
+    const page = await read("test", cursor);
+    ids.push(...page.rows.map((b) => b.postId));
+    cursor = page.cursor ?? undefined;
+  } while (cursor);
+  expect(new Set(ids).size).toBe(23);
+  expect(ids).toHaveLength(23);
+  expect(ids).not.toContain("9999");
+  const first = await read("動画");
+  expect(first.rows).toHaveLength(10);
+  await expect(read("other", first.cursor!)).rejects.toThrow();
+  expect((await read("@PERSON")).rows).toHaveLength(10);
+  expect((await read("no-such-data")).rows).toEqual([]);
+  expect((await read("person/status/45")).rows.map((b) => b.postId)).toEqual([
+    "45",
+  ]);
+});
+
+it("yields sparse searches between bounded transactions and resumes without losing the last match", async () => {
+  await save("1");
+  const template = (await db.bookmarks.get([lib, "1"]))!;
+  await db.bookmarks.bulkPut(
+    Array.from({ length: 1100 }, (_, i) => ({
+      ...template,
+      postId: String(i + 1),
+      discoveredAt: i,
+      title: i === 1099 ? "needle" : "hay",
+    })),
+  );
+  const query = {
+    type: "PAGE" as const,
+    sort: "discovered-oldest" as const,
+    limit: 30,
+    search: "needle",
+    boundedScan: true,
+  };
+  const first = (await run(query)) as { rows: unknown[]; cursor: string };
+  expect(first.rows).toEqual([]);
+  expect(first.cursor).toBeTruthy();
+  const last = (await run({ ...query, cursor: first.cursor })) as {
+    rows: { postId: string }[];
+    cursor: string | null;
+  };
+  expect(last.rows.map((r) => r.postId)).toEqual(["1100"]);
+  expect(last.cursor).toBeNull();
+});

@@ -103,9 +103,9 @@ try {
   });
   assert.equal(await worker.evaluate(() => self.testViewReads), reads);
   assert.equal(previews, 0);
-  await host.getByText("Use preview view").click();
+  await host.getByText("Saved references").click();
   await host.getByRole("link", { name: "Open on X" }).waitFor();
-  await host.getByText("Use native view").click();
+  await host.getByText("Native posts").click();
   await page.locator("#bookmarks article:visible").first().waitFor();
   await host.locator('[data-feed-mode="native-category"]').waitFor();
   await refs.evaluate(({ other }) => (other.style.position = "absolute"));

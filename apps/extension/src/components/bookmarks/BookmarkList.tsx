@@ -1,10 +1,7 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { ExperimentalBookmark } from "../../types/bookmark";
 import { BookmarkLinkCard, type MoveBookmark } from "./BookmarkLinkCard";
-import {
-  orderedBookmarks,
-  categoryQueue,
-} from "../../rendering/category-render-queue";
+import { categoryQueue } from "../../rendering/category-render-queue";
 import {
   loadPublishedPost,
   type EmbedResult,
@@ -14,12 +11,13 @@ export function BookmarkList({
   rows,
   move,
   remove,
+  locate,
 }: {
   rows: ExperimentalBookmark[];
   move: MoveBookmark;
   remove: (id: string) => void;
+  locate: (id: string) => void;
 }) {
-  const ordered = useMemo(() => orderedBookmarks(rows), [rows]);
   const [limit, setLimit] = useState(4);
   const [results, setResults] = useState(
     new Map<string, EmbedResult | "loading" | "error">(),
@@ -29,21 +27,21 @@ export function BookmarkList({
   );
   // A category refresh can change names or counts without changing any preview input.
   const previewKey = JSON.stringify(
-    ordered.map((row) => [row.postId, row.normalizedUrl, row.localOnly]),
+    rows.map((row) => [row.postId, row.normalizedUrl, row.localOnly]),
   );
   const cache = useRef(new Map<string, EmbedResult>());
   const sentinel = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     setResults(new Map());
     const valid = new Set(
-      ordered.map((row) =>
+      rows.map((row) =>
         JSON.stringify([row.postId, row.normalizedUrl, row.localOnly]),
       ),
     );
     for (const key of cache.current.keys())
       if (!valid.has(key)) cache.current.delete(key);
     const q = categoryQueue(
-      ordered,
+      rows,
       async (row, signal) => {
         const key = JSON.stringify([
           row.postId,
@@ -67,31 +65,32 @@ export function BookmarkList({
   }, [previewKey]);
   useEffect(() => {
     queue.current?.reveal(limit);
-  }, [limit, ordered]);
+  }, [limit, rows]);
   useEffect(() => {
     const el = sentinel.current;
     if (!el) return;
     const observer = new IntersectionObserver((entries) => {
       if (entries.some((e) => e.isIntersecting))
-        setLimit((n) => Math.min(n + 4, ordered.length));
+        setLimit((n) => Math.min(n + 4, rows.length));
     });
     observer.observe(el);
     return () => observer.disconnect();
-  }, [ordered.length, limit]);
+  }, [rows.length, limit]);
   return (
     <>
       <ul>
-        {ordered.slice(0, limit).map((row) => (
+        {rows.slice(0, limit).map((row) => (
           <BookmarkLinkCard
             key={row.postId}
             row={row}
             move={move}
             remove={remove}
+            locate={locate}
             result={results.get(row.postId)}
           />
         ))}
       </ul>
-      {limit < ordered.length && (
+      {limit < rows.length && (
         <button ref={sentinel} onClick={() => setLimit((n) => n + 4)}>
           Show more posts
         </button>

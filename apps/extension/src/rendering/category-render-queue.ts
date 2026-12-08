@@ -1,15 +1,5 @@
 import type { ExperimentalBookmark } from "../types/bookmark";
 
-export function orderedBookmarks(rows: ExperimentalBookmark[]) {
-  const unique = new Map<string, ExperimentalBookmark>();
-  for (const row of rows)
-    if (!unique.has(row.postId)) unique.set(row.postId, row);
-  return [...unique.values()].sort(
-    (a, b) =>
-      b.discoveredAt - a.discoveredAt || a.postId.localeCompare(b.postId),
-  );
-}
-
 // Work belongs to a single category generation. Results and errors from an old
 // generation cannot update a later category, even if an initializer ignores abort.
 export function categoryQueue<T>(

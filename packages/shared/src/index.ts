@@ -58,6 +58,8 @@ export type Category = z.infer<typeof categorySchema>;
 export type Bookmark = z.infer<typeof bookmarkSchema>;
 const scoped = { libraryId: id.optional() };
 const query = {
+  boundedScan: z.boolean().optional(),
+  search: z.string().trim().max(256).optional(),
   categoryId: id.optional(),
   sort: z
     .enum([

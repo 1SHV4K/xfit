@@ -13,11 +13,13 @@ export function BookmarkLinkCard({
   result,
   move,
   remove,
+  locate,
 }: {
   row: ExperimentalBookmark;
   result?: EmbedResult | "loading" | "error";
   move: MoveBookmark;
   remove: (id: string) => void;
+  locate: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -50,6 +52,9 @@ export function BookmarkLinkCard({
         categoryId={row.categoryId}
         open={(anchor) => move(row, anchor)}
       />
+      <button onClick={() => locate(row.postId)}>
+        Locate in loaded bookmarks
+      </button>
       <button onClick={() => remove(row.postId)}>
         Remove from local library
       </button>

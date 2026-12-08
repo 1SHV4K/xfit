@@ -63,7 +63,7 @@ try {
   await b.goto("https://x.com/i/history");
   await b.getByRole("button", { name: "AI (1)" }).click();
   await a.getByRole("button", { name: "AI (1)" }).click();
-  await a.getByRole("button", { name: "Use preview view" }).click();
+  await a.getByRole("button", { name: "Saved references", exact: true }).click();
   await a.getByRole("button",{name:/Move to category/}).click();
   await a.getByRole("dialog").getByRole("button",{name:"Programming",exact:true}).click();
   await b.getByRole("button", { name: "Programming (1)" }).waitFor();
@@ -257,7 +257,10 @@ try {
           limit: 25,
           categoryId: cats[0],
         });
-        await measure("view", { type: "VIEW", categoryId: cats[0] });
+        await measure("membership32",{type:"ASSIGNMENTS",postIds:Array.from({length:32},(_,i)=>String(i+1))});
+        await measure("search",{type:"PAGE",limit:30,search:"@example"});
+        await measure("searchMiss",{type:"PAGE",limit:30,search:"nonexistent phrase"});
+        await measure("view", { type: "VIEW", categoryId: "__all__" });
         await measure("move", {
           type: "MOVE",
           postId: "1",
@@ -269,7 +272,7 @@ try {
         });
         if (afterMove.counts.byCategory[cats[0]] !== n / k + 1)
           throw Error("Stale count after move");
-        await measure("repeatView", { type: "VIEW", categoryId: cats[1] });
+        await measure("repeatView", { type: "VIEW", categoryId: "__all__" });
         await measure("deleteCategory", {
           type: "DELETE_CATEGORY",
           categoryId: cats[0],
