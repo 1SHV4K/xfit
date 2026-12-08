@@ -36,7 +36,7 @@ try {
     context.serviceWorkers()[0] ??
     (await context.waitForEvent("serviceworker"));
   await worker.evaluate(() =>
-    chrome.storage.local.set({ "phase0.nativeValidation": false }),
+    chrome.storage.local.set({ "phase0.nativeValidation": false, "phase0.library.v2": [] }),
   );
   if (process.env.CHECK_CHROME_UI === "1") {
     const manager = context.pages()[0];
@@ -103,7 +103,8 @@ try {
   await host.locator("li").nth(1).waitFor();
   assert.equal(await host.locator("li").count(), 2);
   assert.equal(await native.isVisible(), false);
-  await host.getByLabel("Move to category").first().selectOption("ai");
+  await host.getByRole("button", {name:/Move to category/}).first().click();
+  await dialog.getByRole("button", {name:"AI",exact:true}).click();
   await button("AI (2)").click();
   await host.locator("li").nth(1).waitFor();
   assert.equal(await host.locator("li").count(), 2);
@@ -115,7 +116,8 @@ try {
   await button("AI (2)").waitFor();
   assert.equal(await native.evaluate((el) => el.style.display), "grid");
   await button("Programming (1)").click();
-  await host.getByLabel("Move to category").selectOption("ai");
+  await host.getByRole("button", {name:/Move to category/}).first().click();
+  await dialog.getByRole("button", {name:"AI",exact:true}).click();
   await host.getByText("No bookmarks in Programming yet.").waitFor();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await host.waitFor({ state: "detached" });

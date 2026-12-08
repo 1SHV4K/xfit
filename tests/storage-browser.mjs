@@ -64,7 +64,8 @@ try {
   await b.getByRole("button", { name: "AI (1)" }).click();
   await a.getByRole("button", { name: "AI (1)" }).click();
   await a.getByRole("button", { name: "Use preview view" }).click();
-  await a.getByLabel("Move to category").selectOption("programming");
+  await a.getByRole("button",{name:/Move to category/}).click();
+  await a.getByRole("dialog").getByRole("button",{name:"Programming",exact:true}).click();
   await b.getByRole("button", { name: "Programming (1)" }).waitFor();
   await b.reload();
   await b.getByRole("button", { name: "Programming (1)" }).waitFor();

@@ -103,3 +103,11 @@ History uses automatic native filtering when the selected category, current acco
 The global profile navigation link supplies a local context hint. The worker owns the installation identity, guest owner, library binding and authorization. The page drops responses when the hint changes, and the account-keyed React subtree disposes its transient UI. Back-navigation restoration includes the tab, history entry and account. Phase 3 retains the Phase 2 schema and cache.
 
 X limits service access to its published interfaces and restricts scraping. This implementation uses a user-selected category and the currently mounted interface. It has no historical crawler or private endpoint. X has not approved this integration. Distribution still requires a review of the deployed behavior and accurate Chrome Store privacy disclosures, including explicit public previews sent to X Publish. [X Terms](https://x.com/en/tos) · [Chrome Web Store program policies](https://developer.chrome.com/docs/webstore/program-policies/policies)
+
+## Phase 4 category controls
+
+The original direct action tracked the hovered timestamp with fixed coordinates. Its constant label had no assignment subscription, and the page mounted it only in All Bookmarks. A preview card owned a separate select. A fresh picker could only choose an existing destination.
+
+Supported posts now own a shadow host in normal flow. A primary timestamp and a unique native action group establish identity and placement. Ordinary rows get a strip after the group. Absolute virtual rows use a compact slot inside a single horizontal action group when the controls leave sufficient space. Ambiguous layouts offer the timestamp picker and Add by link. The extension adds its own elements and leaves native media and site coordinates under X's control.
+
+Both native and preview controls open the same assignment picker. A bounded batch request reads assignments for mounted IDs. Committed per-library notifications invalidate the page view and assignments across tabs. Recycled timestamps invalidate the popup. The browser's modal dialog handles management focus and Escape.

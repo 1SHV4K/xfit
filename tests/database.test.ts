@@ -14,7 +14,7 @@ import {
 let db: Database, identity: Identity, lib: string;
 beforeEach(async () => {
   db = new Database("test-" + crypto.randomUUID());
-  identity = await initialize(db, async () => ({}));
+  identity = await initialize(db, async () => ({ "phase0.library.v2": [] }));
   lib = identity.defaultLibraryId;
 });
 afterEach(() => db.delete());
@@ -247,4 +247,128 @@ it("ignores the old backup when the current v2 collection is intentionally empty
   } finally {
     await dest.delete();
   }
+});
+
+it("creates and assigns atomically, preserving the original reference across concurrent requests", async () => {
+  await run({
+    type: "SAVE",
+    url: url("801"),
+    localOnly: true,
+    title: "Original",
+  });
+  const create = {
+    type: "CREATE_AND_ASSIGN" as const,
+    libraryId: lib,
+    url: "https://x.com/person/status/801",
+    name: "動画",
+    color: "#3978bc",
+  };
+  const attempts = await Promise.allSettled([run(create), run(create)]);
+  expect(attempts.filter((a) => a.status === "fulfilled")).toHaveLength(1);
+  const category = await db.categories
+    .where("[libraryId+normalizedName]")
+    .equals([lib, "動画"])
+    .first();
+  expect(await db.bookmarks.get([lib, "801"])).toMatchObject({
+    originalUrl: url("801"),
+    categoryId: category!.id,
+    title: "Original",
+    previewPolicy: "local-only",
+  });
+  await expect(
+    run({ ...create, url: "invalid", name: "Rollback" }),
+  ).rejects.toThrow();
+  expect(
+    await db.categories
+      .where("[libraryId+normalizedName]")
+      .equals([lib, "rollback"])
+      .count(),
+  ).toBe(0);
+  expect(await run({ type: "ASSIGNMENTS", postIds: ["801", "802"] })).toEqual({
+    "801": category!.id,
+  });
+});
+it("persists ordering, clears colors and rejects stale reorders", async () => {
+  const ids = ["startups", "ai", "programming"];
+  await run({ type: "REORDER", ids });
+  await run({
+    type: "RENAME_CATEGORY",
+    categoryId: "ai",
+    name: "Ideas",
+    color: "#3978bc",
+  });
+  await run({
+    type: "RENAME_CATEGORY",
+    categoryId: "ai",
+    name: "Ideas",
+    clearColor: true,
+  });
+  await run({ type: "CREATE_CATEGORY", name: "Last" });
+  await expect(run({ type: "REORDER", ids })).rejects.toThrow();
+  db.close();
+  await db.open();
+  const categories = (await run({ type: "CATEGORIES" })) as {
+    name: string;
+    color?: string;
+  }[];
+  expect(categories.map((c) => c.name)).toEqual([
+    "Startups",
+    "Ideas",
+    "Programming",
+    "Last",
+  ]);
+  expect(categories[1]?.color).toBeUndefined();
+});
+it("leaves a fresh install empty and allows its first assignment in one operation", async () => {
+  const fresh = new Database("fresh-" + crypto.randomUUID());
+  try {
+    const owner = await initialize(fresh, async () => ({})),
+      id = owner.defaultLibraryId;
+    expect(await fresh.categories.count()).toBe(0);
+    await execute(fresh, owner, id, {
+      type: "CREATE_AND_ASSIGN",
+      libraryId: id,
+      name: "Anime",
+      url: url("999"),
+    });
+    expect(await fresh.categories.count()).toBe(1);
+    expect(await fresh.bookmarks.count()).toBe(1);
+  } finally {
+    await fresh.delete();
+  }
+});
+
+it("keeps create-and-assign, ordering and lookup independent across two library bindings", async () => {
+  await bindAccount(db, identity, "alice", true, false);
+  const other = await bindAccount(db, identity, "bob", true, false);
+  for (const id of [lib, other])
+    await run(
+      {
+        type: "CREATE_AND_ASSIGN",
+        libraryId: id,
+        name: "Shared name",
+        url: url("908"),
+        color: id === lib ? "#3978bc" : "#308458",
+      },
+      id,
+    );
+  const a = await db.bookmarks.get([lib, "908"]),
+    b = await db.bookmarks.get([other, "908"]);
+  expect(a!.categoryId).not.toBe(b!.categoryId);
+  await expect(
+    run(
+      {
+        type: "RENAME_CATEGORY",
+        categoryId: a!.categoryId,
+        name: "Wrong library",
+      },
+      other,
+    ),
+  ).rejects.toThrow();
+  await expect(
+    run({ type: "REORDER", ids: [a!.categoryId] }, other),
+  ).rejects.toThrow();
+  expect(await run({ type: "ASSIGNMENTS", postIds: ["908"] }, other)).toEqual({
+    "908": b!.categoryId,
+  });
 });

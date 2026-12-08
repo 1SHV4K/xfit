@@ -11,15 +11,19 @@ import { findBookmarksPageContainer } from "../../integration/x/page-adapter";
 import { applyShadowStyles } from "../../integration/x/theme-adapter";
 import css from "../../../entrypoints/content/style.css?inline";
 
+import { CategoryDot } from "../categories/PostCategoryControl";
+type Manage = (mode: "create" | "manage") => void;
 type Id = string | null;
-type Option = { id: Id; label: string };
+type Option = { id: Id; label: string; color?: string };
 function SwitchPopup({
+  manage,
   options,
   selected,
   anchor,
   choose,
   close,
 }: {
+  manage: Manage;
   options: Option[];
   selected: Id;
   anchor: HTMLElement;
@@ -65,20 +69,38 @@ function SwitchPopup({
             choose(id);
           }}
         >
+          <CategoryDot color={options.find((o) => o.id === id)?.color} />
           {label}
         </CategoryTab>
       ))}
-      <button disabled>Create Category</button>
+      <button
+        onClick={() => {
+          close();
+          manage("create");
+        }}
+      >
+        + Create category
+      </button>
+      <button
+        onClick={() => {
+          close();
+          manage("manage");
+        }}
+      >
+        Manage categories
+      </button>
     </div>
   );
 }
 
 export function CategoryNavigation({
+  manage,
   selected,
   select,
 }: {
   selected: Id;
   select: (id: Id) => void;
+  manage: Manage;
 }) {
   const { categories, categoryName, counts } = useCategories();
   const expanded = useRef<HTMLDivElement>(null);
@@ -190,6 +212,7 @@ export function CategoryNavigation({
     { id: "all", label: "All Bookmarks" },
     ...[null, ...categories.map((c) => c.id)].map((id) => ({
       id,
+      color: categories.find((c) => c.id === id)?.color,
       label:
         categoryName(id) +
         " (" +
@@ -208,9 +231,12 @@ export function CategoryNavigation({
               active={id === selected}
               select={() => select(id)}
             >
+              <CategoryDot color={options.find((o) => o.id === id)?.color} />
               {label}
             </CategoryTab>
           ))}
+          <button onClick={() => manage("create")}>+ Create category</button>
+          <button onClick={() => manage("manage")}>Manage categories</button>
         </div>
       </div>
       {compact &&
@@ -224,9 +250,10 @@ export function CategoryNavigation({
               onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
             >
               <span aria-hidden="true">▱ </span>
-              {selected === "all"
-                ? "All Bookmarks"
-                : categoryName(selected)}{" "}
+              <CategoryDot
+                color={categories.find((c) => c.id === selected)?.color}
+              />
+              {selected === "all" ? "All Bookmarks" : categoryName(selected)}{" "}
               <span aria-hidden="true">▾</span>
             </button>
             <button
@@ -242,6 +269,7 @@ export function CategoryNavigation({
             </button>
             {anchor && (
               <SwitchPopup
+                manage={manage}
                 options={options}
                 selected={selected}
                 anchor={anchor}

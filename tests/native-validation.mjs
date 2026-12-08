@@ -12,6 +12,7 @@ const ctx = await chromium.launchPersistentContext("", {
 try {
   const worker =
     ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
+  await worker.evaluate(()=>chrome.storage.local.set({"phase0.library.v2":[]}));
   const html = await readFile("tests/fixtures/history-page.html", "utf8");
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
@@ -33,7 +34,7 @@ try {
         id +
         '"><time>Timestamp ' +
         id +
-        '</time></a></div><img alt="Fixture image"><video controls></video>';
+        '</time></a></div><img alt="Fixture image"><video controls></video><div role="group"><button data-testid="reply">Reply</button></div>';
       return a;
     };
     const match = row("991");
@@ -62,7 +63,7 @@ try {
   });
   assert.equal(await host.getByText("Native renderer diagnostics").count(), 0);
   await page.getByText("Timestamp 991").first().hover();
-  await host.getByText("Categorize this post").click();
+  await page.getByRole("button",{name:"Categorize this post",exact:true}).first().click();
   await host
     .getByRole("dialog")
     .getByRole("button", { name: "AI", exact: true })

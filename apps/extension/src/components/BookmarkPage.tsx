@@ -1,3 +1,4 @@
+import { CategoryManagement } from "./categories/CategoryManagement";
 import { NativeRendererDiagnostics } from "./bookmarks/NativeRendererDiagnostics";
 import { NativeCategorizeButton } from "./bookmarks/NativeCategorizeButton";
 import { isHistoryPage } from "../integration/x/routes";
@@ -104,6 +105,9 @@ function LibraryPage({
   const [preview, setPreview] = useState(false);
   const [picking, setPicking] = useState(false);
   const interacted = useRef(false);
+  const [management, setManagement] = useState<"create" | "manage" | null>(
+    null,
+  );
   const [manual, setManual] = useState(false);
   const [title, setTitle] = useState("");
   const [url, setUrl] = useState("");
@@ -117,8 +121,12 @@ function LibraryPage({
   useEffect(() => {
     let active = true;
     setCurrentCategory(undefined);
-    if (picker?.timestamp) {
-      void call(account, { type: "GET", postId: extractPostId(picker.url) })
+    if (picker) {
+      void call(account, {
+        type: "GET",
+        libraryId: view?.data.libraryId,
+        postId: extractPostId(picker.url),
+      })
         .then((row) => {
           if (active && row) setCurrentCategory(row.categoryId);
         })
@@ -127,8 +135,33 @@ function LibraryPage({
     return () => {
       active = false;
     };
-  }, [account, picker]);
+  }, [account, picker, view]);
   const [error, setError] = useState("");
+  useEffect(() => {
+    if (!picker?.timestamp || !feed) return;
+    const check = () => {
+      const link = picker.timestamp!,
+        article = link.closest<HTMLElement>("article"),
+        ref = article && primaryPermalink(article);
+      if (
+        !feed.contains(link) ||
+        ref?.link !== link ||
+        ref.url !== picker.url
+      ) {
+        setPicker(null);
+        setError("Selected post is no longer available.");
+      }
+    };
+    const observer = new MutationObserver(check);
+    observer.observe(feed, {
+      childList: true,
+      subtree: true,
+      attributes: true,
+      attributeFilter: ["href"],
+    });
+    check();
+    return () => observer.disconnect();
+  }, [picker, feed]);
   const close = useCallback(() => setPicker(null), []);
   useEffect(() => {
     let live = true;
@@ -185,6 +218,7 @@ function LibraryPage({
     let live = true,
       seq = 0;
     let libraryId = view?.data.libraryId;
+    let knownCategories = view?.data.categories;
     const load = async () => {
       const ticket = ++seq;
       try {
@@ -196,9 +230,19 @@ function LibraryPage({
             : (selected ?? UNCATEGORIZED_ID);
         const data = await call(account, { type: "VIEW", categoryId });
         if (!live || ticket !== seq) return;
+        if (
+          knownCategories?.some(
+            (old) => !data.categories.some((c) => c.id === old.id),
+          )
+        ) {
+          setPicker(null);
+          setError(
+            "A category was deleted. Its bookmarks moved to Uncategorized.",
+          );
+        } else setError("");
+        knownCategories = data.categories;
         libraryId = data.libraryId;
         setNeedsConfirmation(false);
-        setError("");
         setView({ data, selection: selected });
         if (
           selected &&
@@ -254,9 +298,8 @@ function LibraryPage({
   );
   const categoryName = (id: string | null) =>
     view?.data.categories.find((c) => c.id === id)?.name ?? "Uncategorized";
-  const request = (
-    op: Extract<Operation, { type: "SAVE" | "MOVE" | "REMOVE" }>,
-  ) => call(account, { ...op, libraryId: view?.data.libraryId });
+  const request = (op: Operation) =>
+    call(account, { ...op, libraryId: view!.data.libraryId });
   const renderer = useBookmarkRenderer(
     feed,
     rowsOnly,
@@ -265,7 +308,7 @@ function LibraryPage({
     nativeEnabled === true && !preview,
   );
   useEffect(() => {
-    if (!picking || !feed || selected !== "all") return;
+    if (!picking || !feed) return;
     const choose = (event: MouseEvent) => {
       const anchor =
         event.target instanceof Element ? event.target.closest("a") : null;
@@ -289,6 +332,7 @@ function LibraryPage({
     remember(id);
     select(id);
     setPicking(false);
+    setPicker(null);
   }
   if (!view || nativeEnabled === undefined)
     return (
@@ -314,7 +358,18 @@ function LibraryPage({
   return (
     <LibraryCategories.Provider value={view.data}>
       <section aria-label="Local bookmarks" data-feed-mode={renderer.mode}>
-        <CategoryNavigation selected={selected} select={chooseCategory} />
+        <CategoryNavigation
+          manage={setManagement}
+          selected={selected}
+          select={chooseCategory}
+        />
+        {management && (
+          <CategoryManagement
+            initial={management}
+            close={() => setManagement(null)}
+            commit={request}
+          />
+        )}
         {(diagnosticsUnlocked || import.meta.env.MODE === "development") &&
           historyPage && (
             <NativeRendererDiagnostics
@@ -341,8 +396,10 @@ function LibraryPage({
             />
           )}
 
-        {historyPage && selected === "all" && feed && (
+        {feed && libraryReady && (selected === "all" || renderer.native) && (
           <NativeCategorizeButton
+            account={account}
+            view={view.data}
             feed={feed}
             choose={(anchor, timestamp, url) => {
               setPicker({ anchor, timestamp, url });
@@ -351,7 +408,7 @@ function LibraryPage({
             }}
           />
         )}
-        {historyPage && selected === "all" && feed && (
+        {feed && (selected === "all" || renderer.native) && (
           <button aria-pressed={picking} onClick={() => setPicking(!picking)}>
             {picking
               ? "Click the primary post timestamp (or cancel here)"
@@ -428,29 +485,40 @@ function LibraryPage({
         {picker && (
           <CategoryPicker
             anchor={picker.anchor}
-            currentCategory={
-              currentCategory ? categoryName(currentCategory) : undefined
-            }
+            currentCategory={currentCategory}
             close={close}
-            choose={async (categoryId, localOnly) => {
-              try {
-                if (picker.timestamp) {
-                  const article =
-                    picker.timestamp.closest<HTMLElement>("article");
-                  const current = article && primaryPermalink(article);
-                  if (
-                    !current ||
-                    !feed?.contains(article) ||
-                    current.link !== picker.timestamp ||
-                    current.url !== picker.url
-                  ) {
-                    close();
-                    setError(
-                      "The native row changed. Select the timestamp again.",
-                    );
-                    return;
-                  }
+            choose={async (categoryId, localOnly, create) => {
+              if (picker.timestamp) {
+                const article =
+                  picker.timestamp.closest<HTMLElement>("article");
+                const current = article && primaryPermalink(article);
+                if (
+                  !current ||
+                  !feed?.contains(article) ||
+                  current.link !== picker.timestamp ||
+                  current.url !== picker.url
+                ) {
+                  close();
+                  setError(
+                    "The native row changed. Select the timestamp again.",
+                  );
+                  return;
                 }
+              }
+              if (create)
+                await request({
+                  type: "CREATE_AND_ASSIGN",
+                  libraryId: view.data.libraryId,
+                  ...create,
+                  url: picker.url,
+                  title: picker.title,
+                  localOnly,
+                });
+              else if (
+                currentCategory !== (categoryId ?? UNCATEGORIZED_ID) ||
+                localOnly ||
+                picker.title
+              )
                 await request({
                   type: "SAVE",
                   url: picker.url,
@@ -458,14 +526,11 @@ function LibraryPage({
                   localOnly,
                   categoryId,
                 });
-                setError("");
-                close();
-                setUrl("");
-                setTitle("");
-                picker.anchor.focus();
-              } catch (e) {
-                setError(String(e));
-              }
+              setError("");
+              close();
+              setUrl("");
+              setTitle("");
+              picker.anchor.focus();
             }}
           />
         )}
@@ -521,11 +586,9 @@ function LibraryPage({
                     .then(() => setError(""))
                     .catch((e) => setError(String(e)));
                 }}
-                move={(postId, categoryId) => {
-                  request({ type: "MOVE", postId, categoryId })
-                    .then(() => setError(""))
-                    .catch((e) => setError(String(e)));
-                }}
+                move={(row, anchor) =>
+                  setPicker({ url: row.originalUrl, anchor })
+                }
               />
             )}
           </>

@@ -1,78 +1,247 @@
-import { autoUpdate, computePosition, flip, shift, hide } from "@floating-ui/dom";
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { primaryPermalink } from "../../rendering/native-post-identity";
+import { extractPostId } from "../../utils/post-url";
+import { call } from "../../storage/client";
+import { PostCategoryControl } from "../categories/PostCategoryControl";
+import css from "../../../entrypoints/content/style.css?inline";
+import type { View } from "@xbm/shared";
 
-// A single shadow-DOM control follows the timestamp the user points to.
-// It never inserts a child into a site-owned article or bookmark toolbar.
+type Slot = {
+  host: HTMLElement;
+  mount: ShadowRoot;
+  link: HTMLAnchorElement;
+  url: string;
+  id: string;
+};
+function placement(article: HTMLElement, feed: HTMLElement) {
+  const bars = Array.from(
+    article.querySelectorAll<HTMLElement>('[role="group"]'),
+  ).filter(
+    (el) =>
+      el.closest("article") === article &&
+      !el.closest('blockquote,[data-testid="quoteTweet"],[role="link"]') &&
+      el.querySelector(
+        '[data-testid="reply"],[data-testid="like"],[data-testid="unlike"]',
+      ),
+  );
+  if (bars.length !== 1) return null;
+  const bar = bars[0]!,
+    parent = bar.parentElement!;
+  for (
+    let el: HTMLElement | null = article;
+    el && el !== feed;
+    el = el.parentElement
+  ) {
+    if (
+      el.style.position !== "absolute" &&
+      getComputedStyle(el).position !== "absolute"
+    )
+      continue;
+    // Keep a virtual cell's measured height. Only use space already free in a single action row.
+    const style = getComputedStyle(bar),
+      box = bar.getBoundingClientRect();
+    if (
+      style.display !== "flex" ||
+      style.flexDirection !== "row" ||
+      style.flexWrap !== "nowrap" ||
+      box.height < 20
+    )
+      return null;
+    const siblings = Array.from(bar.children).filter(
+      (el) => el.localName !== "x-bookmark-action",
+    );
+    const used = siblings.reduce((w, el) => {
+      const s = getComputedStyle(el);
+      const control = el.matches("button,a,[role=button]")
+        ? el
+        : el.querySelector("button,a,[role=button]");
+      const width =
+        control && Number(s.flexGrow) > 0
+          ? Math.min(
+              el.getBoundingClientRect().width,
+              control.getBoundingClientRect().width,
+            )
+          : el.getBoundingClientRect().width;
+      return (
+        w +
+        width +
+        (parseFloat(s.marginLeft) || 0) +
+        (parseFloat(s.marginRight) || 0)
+      );
+    }, 0);
+    const free =
+      box.width - used - siblings.length * (parseFloat(style.columnGap) || 0);
+    return free >= 88 ? { parent: bar, before: null, compact: true } : null;
+  }
+  const layout = getComputedStyle(parent);
+  if (
+    !["block", "flow-root"].includes(layout.display) &&
+    !(layout.display === "flex" && layout.flexDirection === "column")
+  )
+    return null;
+  return { parent, before: bar.nextElementSibling, compact: false };
+}
 export function NativeCategorizeButton({
   feed,
+  account,
+  view,
   choose,
 }: {
   feed: HTMLElement;
-  choose: (button: HTMLElement, link: HTMLAnchorElement, url: string) => void;
+  account: string;
+  view: View;
+  choose: (anchor: HTMLElement, link: HTMLAnchorElement, url: string) => void;
 }) {
-  const [target, setTarget] = useState<HTMLAnchorElement | null>(null);
-  const button = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    function inspect(event: Event) {
-      const article =
-        event.target instanceof Element
-          ? event.target.closest<HTMLElement>("article")
-          : null;
-      setTarget(
-        article && feed.contains(article)
-          ? (primaryPermalink(article)?.link ?? null)
-          : null,
-      );
+  const [slots, setSlots] = useState<Slot[]>([]);
+  const [assignments, setAssignments] = useState<Record<string, string | null>>(
+    {},
+  );
+  const [unsupported, setUnsupported] = useState(false);
+  const [issue, setIssue] = useState("");
+  useLayoutEffect(() => {
+    const owned = new Map<HTMLElement, Slot>();
+    let frame = 0;
+    const size = new ResizeObserver(schedule);
+    function scan() {
+      const articles = Array.from(
+        feed.querySelectorAll<HTMLElement>("article"),
+      ).filter((a) => !a.parentElement?.closest("article"));
+      const active = new Set<HTMLElement>();
+      let changed = false;
+      let unavailable = false;
+      for (const article of articles) {
+        const ref = primaryPermalink(article),
+          slot = ref && placement(article, feed);
+        if (!ref || !slot) {
+          if (article.getClientRects().length) unavailable = true;
+          continue;
+        }
+        active.add(article);
+        const old = owned.get(article);
+        if (
+          old?.link === ref.link &&
+          old.url === ref.url &&
+          old.host.parentElement === slot.parent &&
+          (slot.compact || slot.before === old.host)
+        )
+          continue;
+        const before =
+          old && slot.before === old.host
+            ? old.host.nextElementSibling
+            : slot.before;
+        old?.host.remove();
+        const host = document.createElement("x-bookmark-action");
+        if (slot.compact) host.dataset.compact = "";
+        host.style.cssText = slot.compact
+          ? "display:block;flex:0 0 86px;width:86px;max-width:86px;min-width:0"
+          : "display:block;max-width:100%;min-width:0";
+        const mount = host.attachShadow({ mode: "open" }),
+          style = document.createElement("style");
+        style.textContent = css;
+        mount.append(style);
+        slot.parent.insertBefore(host, before?.isConnected ? before : null);
+        owned.set(article, { host, mount, ...ref, id: extractPostId(ref.url) });
+        size.observe(article);
+        changed = true;
+      }
+      for (const [article, slot] of owned)
+        if (!active.has(article)) {
+          slot.host.remove();
+          owned.delete(article);
+          size.unobserve(article);
+          changed = true;
+        }
+      for (const host of feed.querySelectorAll("x-bookmark-action"))
+        if (!host.shadowRoot) host.remove();
+      setUnsupported(unavailable);
+      if (changed) setSlots([...owned.values()]);
     }
-    feed.addEventListener("pointerover", inspect);
-    feed.addEventListener("focusin", inspect);
+    function schedule() {
+      if (!frame)
+        frame = requestAnimationFrame(() => {
+          frame = 0;
+          scan();
+        });
+    }
+    const observer = new MutationObserver(schedule);
+    observer.observe(feed, {
+      subtree: true,
+      childList: true,
+      attributes: true,
+      attributeFilter: ["href", "role", "data-testid", "style", "class"],
+    });
+    size.observe(feed);
+    scan();
     return () => {
-      feed.removeEventListener("pointerover", inspect);
-      feed.removeEventListener("focusin", inspect);
+      observer.disconnect();
+      size.disconnect();
+      cancelAnimationFrame(frame);
+      for (const slot of owned.values()) slot.host.remove();
     };
   }, [feed]);
-  useLayoutEffect(() => {
-    const el = button.current;
-    if (!target || !el) return;
+  const ids = JSON.stringify([...new Set(slots.map((s) => s.id))].sort());
+  useEffect(() => {
     let live = true;
-    const stop = autoUpdate(target, el, () => {
-      if (!target.isConnected || !feed.contains(target)) {
-        setTarget(null);
-        return;
+    async function load() {
+      const list: string[] = JSON.parse(ids),
+        result: Record<string, string | null> = Object.fromEntries(
+          list.map((id) => [id, null]),
+        );
+      for (let i = 0; i < list.length; i += 128) {
+        Object.assign(
+          result,
+          await call(account, {
+            type: "ASSIGNMENTS",
+            libraryId: view.libraryId,
+            postIds: list.slice(i, i + 128),
+          }),
+        );
+        if (!live) return;
       }
-      void computePosition(target, el, {
-        strategy: "fixed",
-        placement: "right-start",
-        middleware: [flip(), shift({ padding: 4 }), hide()],
-      }).then(({ x, y, middlewareData }) => {
-        if (live)
-          Object.assign(el.style, {
-            left: x + "px",
-            top: y + "px",
-            visibility: middlewareData.hide?.referenceHidden ? "hidden" : "visible",
-          });
-      });
+      if (live) {
+        setAssignments(result);
+        setIssue("");
+      }
+    }
+    load().catch(() => {
+      if (live)
+        setIssue(
+          "Category assignments could not be loaded. Reopen this view to retry.",
+        );
     });
     return () => {
       live = false;
-      stop();
     };
-  }, [target, feed]);
-  if (!target) return null;
+  }, [ids, view, account]);
   return (
-    <button
-      ref={button}
-      style={{ position: "fixed", visibility: "hidden", zIndex: 2 }}
-      onClick={(event) => {
-        const article = target.closest<HTMLElement>("article");
-        const ref = article && primaryPermalink(article);
-        if (ref?.link === target && feed.contains(target))
-          choose(event.currentTarget, target, ref.url);
-        else setTarget(null);
-      }}
-    >
-      Categorize this post
-    </button>
+    <>
+      {unsupported && (
+        <p>
+          Some post layouts have no room for an inline control. Use the
+          timestamp picker or Add by link.
+        </p>
+      )}
+      {issue && <p role="alert">{issue}</p>}
+      {slots.map((slot) =>
+        createPortal(
+          <PostCategoryControl
+            loading={!Object.hasOwn(assignments, slot.id)}
+            categoryId={assignments[slot.id] ?? undefined}
+            open={(anchor) => {
+              const article = slot.link.closest<HTMLElement>("article");
+              if (
+                article &&
+                feed.contains(article) &&
+                primaryPermalink(article)?.url === slot.url
+              )
+                choose(anchor, slot.link, slot.url);
+            }}
+          />,
+          slot.mount,
+          slot.url,
+        ),
+      )}
+    </>
   );
 }

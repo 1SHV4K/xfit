@@ -33,6 +33,7 @@ export const categorySchema = z.object({
   libraryId: id,
   name,
   normalizedName: name,
+  sortOrder: z.number().int().nonnegative().optional(),
   ...fields,
   createdAt: time,
   updatedAt: time,
@@ -84,6 +85,21 @@ export const operation = z.discriminatedUnion("type", [
   }),
   z.strictObject({ type: z.literal("ACTIVE"), ...scoped }),
   z.strictObject({ type: z.literal("CATEGORIES"), ...scoped }),
+  z.strictObject({
+    type: z.literal("ASSIGNMENTS"),
+    ...scoped,
+    postIds: z.array(postId).max(128),
+  }),
+  z.strictObject({ type: z.literal("REORDER"), ...scoped, ids: z.array(id) }),
+  z.strictObject({
+    type: z.literal("CREATE_AND_ASSIGN"),
+    libraryId: id,
+    name,
+    ...fields,
+    url: z.string().max(8192),
+    title: z.string().max(160).optional(),
+    localOnly: z.boolean().optional(),
+  }),
   z.strictObject({ type: z.literal("COUNTS"), ...scoped }),
   z.strictObject({
     type: z.literal("CREATE_CATEGORY"),
@@ -93,6 +109,7 @@ export const operation = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal("RENAME_CATEGORY"),
+    clearColor: z.boolean().optional(),
     ...scoped,
     categoryId: id,
     name,
@@ -147,6 +164,9 @@ export type ServiceResponse<T> =
   | { ok: false; error: { code: string; message: string } };
 
 export interface OperationResults {
+  ASSIGNMENTS: Record<string, string>;
+  CREATE_AND_ASSIGN: Bookmark;
+  REORDER: null;
   ACTIVE: Library;
   LIBRARIES: Library[];
   CREATE_LIBRARY: Library;

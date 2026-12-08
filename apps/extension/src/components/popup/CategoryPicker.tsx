@@ -1,7 +1,12 @@
 import { useState } from "react";
+import { UNCATEGORIZED_ID } from "@xbm/shared";
 import { usePopupAnchor } from "./PopupAnchor";
-import { CategoryPickerItem } from "./CategoryPickerItem";
 import { useCategories } from "../LibraryCategories";
+import {
+  CategoryFields,
+  type CategoryInput,
+} from "../categories/CategoryFields";
+import { CategoryDot } from "../categories/PostCategoryControl";
 
 export function CategoryPicker({
   anchor,
@@ -12,54 +17,110 @@ export function CategoryPicker({
   anchor: HTMLElement;
   currentCategory?: string;
   close: () => void;
-  choose: (id: string | null, localOnly: boolean) => void;
+  choose: (
+    id: string | null,
+    localOnly: boolean,
+    create?: CategoryInput,
+  ) => Promise<void>;
 }) {
   const { categories } = useCategories();
-  const [localOnly, setLocalOnly] = useState(false);
+  const [localOnly, protect] = useState(false),
+    [creating, create] = useState(false),
+    [search, filter] = useState("");
+  const [busy, pending] = useState(false),
+    [error, fail] = useState("");
   const ref = usePopupAnchor(anchor, close);
+  async function assign(id: string | null, fields?: CategoryInput) {
+    if (busy) return;
+    pending(true);
+    fail("");
+    try {
+      await choose(id, localOnly, fields);
+    } catch (e) {
+      fail(e instanceof Error ? e.message : String(e));
+    } finally {
+      pending(false);
+    }
+  }
   return (
     <div
       ref={ref}
-      className="picker"
+      className="picker assignment"
       role="dialog"
       aria-label="Save to category"
       onKeyDown={(e) => {
-        const buttons = [
-          ...e.currentTarget.querySelectorAll<HTMLButtonElement>(
-            "button:enabled",
-          ),
-        ];
-        const index = buttons.indexOf(e.target as HTMLButtonElement);
-        if (["ArrowDown", "ArrowUp"].includes(e.key)) {
-          e.preventDefault();
-          buttons[
-            (index + (e.key === "ArrowDown" ? 1 : buttons.length - 1)) %
-              buttons.length
-          ]?.focus();
-        }
+        if (
+          !["ArrowDown", "ArrowUp"].includes(e.key) ||
+          !(e.target instanceof HTMLButtonElement)
+        )
+          return;
+        const buttons = Array.from(
+          e.currentTarget.querySelectorAll<HTMLButtonElement>("button:enabled"),
+        );
+        e.preventDefault();
+        buttons[
+          (buttons.indexOf(e.target) +
+            (e.key === "ArrowDown" ? 1 : buttons.length - 1)) %
+            buttons.length
+        ]?.focus();
       }}
     >
       <strong>Save to category</strong>
-      {currentCategory && <p>Current category · {currentCategory}</p>}
-      {categories.map((c) => (
-        <CategoryPickerItem
-          key={c.id}
-          label={c.name}
-          select={() => choose(c.id, localOnly)}
+      {creating ? (
+        <CategoryFields
+          label="Create & assign"
+          submit={(fields) => void assign(null, fields)}
+          cancel={() => create(false)}
+          busy={busy}
         />
-      ))}
-      <CategoryPickerItem
-        label="Keep Uncategorized"
-        select={() => choose(null, localOnly)}
-      />
+      ) : (
+        <>
+          {categories.length > 8 && (
+            <input
+              aria-label="Search categories"
+              value={search}
+              onChange={(e) => filter(e.target.value)}
+            />
+          )}
+          {[
+            ...categories,
+            {
+              id: UNCATEGORIZED_ID,
+              name: "Keep Uncategorized",
+              color: undefined,
+            },
+          ]
+            .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
+            .map((c) => (
+              <button
+                key={c.id}
+                disabled={busy}
+                aria-label={c.name}
+                aria-pressed={currentCategory === c.id}
+                onClick={() =>
+                  void assign(c.id === UNCATEGORIZED_ID ? null : c.id)
+                }
+              >
+                <CategoryDot color={c.color} />
+                {c.name}
+                {currentCategory === c.id && " ✓"}
+              </button>
+            ))}
+          {!categories.length && <p>No custom categories yet.</p>}
+          <button onClick={() => create(true)} disabled={busy}>
+            + Create new category
+          </button>
+        </>
+      )}
       <label>
         <input
           type="checkbox"
           checked={localOnly}
-          onChange={(event) => setLocalOnly(event.target.checked)}
+          onChange={(e) => protect(e.target.checked)}
         />{" "}
         Protected post · keep preview local
       </label>
+      {error && <p role="alert">{error}</p>}
     </div>
   );
 }

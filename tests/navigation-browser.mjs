@@ -78,7 +78,7 @@ export async function checkNavigation(page) {
   await popup.waitFor({ state: "detached" });
   assert.equal(
     await host
-      .getByRole("button", { name: /Uncategorized/ })
+      .getByRole("button", { name: /^Uncategorized/ })
       .getAttribute("aria-pressed"),
     "true",
   );

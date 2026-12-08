@@ -1,0 +1,54 @@
+import { useCategories } from "../LibraryCategories";
+import { UNCATEGORIZED_ID } from "@xbm/shared";
+
+export function CategoryDot({ color }: { color?: string }) {
+  return color ? (
+    <span
+      aria-hidden="true"
+      className="category-dot"
+      style={{ backgroundColor: color }}
+    />
+  ) : null;
+}
+
+export function PostCategoryControl({
+  categoryId,
+  open,
+  loading = false,
+}: {
+  loading?: boolean;
+  categoryId?: string | null;
+  open: (anchor: HTMLButtonElement) => void;
+}) {
+  const { categories } = useCategories();
+  const category = categories.find((c) => c.id === categoryId);
+  const recorded = categoryId !== undefined;
+  const label = loading
+    ? "Opening…"
+    : !recorded
+      ? "Categorize"
+      : !categoryId || categoryId === UNCATEGORIZED_ID
+        ? "Uncategorized"
+        : (category?.name ?? "Category");
+  return (
+    <button
+      disabled={loading}
+      className="post-control"
+      aria-haspopup="dialog"
+      aria-label={
+        recorded ? "Move to category · " + label : "Categorize this post"
+      }
+      title={label}
+      onClick={(e) => {
+        e.stopPropagation();
+        e.preventDefault();
+        open(e.currentTarget);
+      }}
+    >
+      <span aria-hidden="true">{recorded ? "▱" : "+"}</span>
+      <CategoryDot color={category?.color} />
+      <span className="post-label">{label}</span>
+      {recorded && <span aria-hidden="true">▾</span>}
+    </button>
+  );
+}

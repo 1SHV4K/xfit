@@ -28,6 +28,8 @@ const reserved = new Set([
 const invalid = (message: string) => new StorageError("INVALID_INPUT", message);
 export const mutates = (type: Operation["type"]) =>
   [
+    "CREATE_AND_ASSIGN",
+    "REORDER",
     "SAVE",
     "MOVE",
     "REMOVE",
@@ -54,8 +56,18 @@ export function execute(
         countCaches.set(db, cache);
       }
       const libraryCounts = cache;
-      if (mutates(q.type)) {
-        Dexie.currentTransaction!.on("complete", () => libraryCounts.delete(libraryId));
+      const affectsCounts = [
+        "SAVE",
+        "MOVE",
+        "REMOVE",
+        "CREATE_CATEGORY",
+        "DELETE_CATEGORY",
+        "CREATE_AND_ASSIGN",
+      ].includes(q.type);
+      if (affectsCounts) {
+        Dexie.currentTransaction!.on("complete", () =>
+          libraryCounts.delete(libraryId),
+        );
       }
       const categories = () => categoriesByLibrary(db, libraryId);
       const category = (id: string) => categoryById(db, libraryId, id);
@@ -87,7 +99,112 @@ export function execute(
         return result;
       }
       const now = Date.now();
+      async function writeCategory(
+        q: Extract<Operation, { type: "CREATE_CATEGORY" | "RENAME_CATEGORY" }>,
+      ) {
+        const old =
+          q.type === "RENAME_CATEGORY"
+            ? await category(q.categoryId)
+            : undefined;
+        const normalizedName = q.name.trim().normalize("NFKC").toLowerCase();
+        if (!normalizedName || reserved.has(normalizedName))
+          throw invalid("Reserved or empty category name.");
+        const duplicate = await categoryByName(db, libraryId, normalizedName);
+        if (duplicate && duplicate.id !== old?.id)
+          throw new StorageError(
+            "CATEGORY_NAME_EXISTS",
+            "A category already uses this name.",
+          );
+        const next: Category = {
+          id: old?.id ?? crypto.randomUUID(),
+          libraryId,
+          name: q.name.trim(),
+          normalizedName,
+          color:
+            q.type === "RENAME_CATEGORY" && q.clearColor
+              ? undefined
+              : (q.color ?? old?.color),
+          sortOrder: old
+            ? old.sortOrder
+            : ((await categories()).at(-1)?.sortOrder ?? -1) + 1,
+          description: q.description ?? old?.description,
+          createdAt: old?.createdAt ?? now,
+          updatedAt: now,
+        };
+        await db.categories.put(next);
+        return next;
+      }
+      async function saveBookmark(q: Extract<Operation, { type: "SAVE" }>) {
+        let normalizedUrl;
+        try {
+          normalizedUrl = normalizePostUrl(q.url);
+        } catch {
+          throw invalid("Enter an HTTPS X post permalink.");
+        }
+        const postId = extractPostId(normalizedUrl),
+          old = await db.bookmarks.get([libraryId, postId]);
+        const categoryId =
+          q.categoryId === undefined && old
+            ? old.categoryId
+            : await destination(q.categoryId);
+        const row: Bookmark = {
+          libraryId,
+          postId,
+          originalUrl: q.url.trim(),
+          normalizedUrl,
+          discoveredAt: now,
+          createdAt: now,
+          savedAt: null,
+          savedOrder: -1,
+          source: "manual",
+          ...old,
+          title: q.title ?? old?.title,
+          categoryId,
+          updatedAt: now,
+          previewPolicy:
+            q.localOnly || old?.previewPolicy === "local-only"
+              ? "local-only"
+              : "public-preview-allowed",
+        };
+        await db.bookmarks.put(row);
+        return row;
+      }
       switch (q.type) {
+        case "ASSIGNMENTS": {
+          const records = await db.bookmarks.bulkGet(
+            q.postIds.map((id) => [libraryId, id]),
+          );
+          return Object.fromEntries(
+            records.flatMap((row) =>
+              row ? [[row.postId, row.categoryId]] : [],
+            ),
+          );
+        }
+        case "CREATE_AND_ASSIGN": {
+          const category = await writeCategory({
+            ...q,
+            type: "CREATE_CATEGORY",
+          });
+          return saveBookmark({ ...q, type: "SAVE", categoryId: category.id });
+        }
+        case "REORDER": {
+          const current = await categories();
+          const positions = new Map(q.ids.map((id, index) => [id, index]));
+          if (
+            positions.size !== q.ids.length ||
+            current.length !== positions.size ||
+            current.some((c) => !positions.has(c.id))
+          )
+            throw invalid("Category list changed. Review the order and retry.");
+          await db.categories.bulkPut(
+            current.map((c) => ({
+              ...c,
+              sortOrder: positions.get(c.id)!,
+              updatedAt: now,
+            })),
+          );
+          return null;
+        }
         case "ACTIVE":
           return library;
         case "LIBRARIES":
@@ -127,31 +244,7 @@ export function execute(
           return (await db.bookmarks.get([libraryId, q.postId])) ?? null;
         case "CREATE_CATEGORY":
         case "RENAME_CATEGORY": {
-          const old =
-            q.type === "RENAME_CATEGORY"
-              ? await category(q.categoryId)
-              : undefined;
-          const normalizedName = q.name.trim().normalize("NFKC").toLowerCase();
-          if (!normalizedName || reserved.has(normalizedName))
-            throw invalid("Reserved or empty category name.");
-          const duplicate = await categoryByName(db, libraryId, normalizedName);
-          if (duplicate && duplicate.id !== old?.id)
-            throw new StorageError(
-              "CATEGORY_NAME_EXISTS",
-              "A category already uses this name.",
-            );
-          const next: Category = {
-            id: old?.id ?? crypto.randomUUID(),
-            libraryId,
-            name: q.name.trim(),
-            normalizedName,
-            color: q.color ?? old?.color,
-            description: q.description ?? old?.description,
-            createdAt: old?.createdAt ?? now,
-            updatedAt: now,
-          };
-          await db.categories.put(next);
-          return next;
+          return writeCategory(q);
         }
         case "DELETE_CATEGORY":
           await category(q.categoryId);
@@ -162,39 +255,7 @@ export function execute(
           await db.categories.delete([libraryId, q.categoryId]);
           return null;
         case "SAVE": {
-          let normalizedUrl;
-          try {
-            normalizedUrl = normalizePostUrl(q.url);
-          } catch {
-            throw invalid("Enter an HTTPS X post permalink.");
-          }
-          const postId = extractPostId(normalizedUrl),
-            old = await db.bookmarks.get([libraryId, postId]);
-          const categoryId =
-            q.categoryId === undefined && old
-              ? old.categoryId
-              : await destination(q.categoryId);
-          const row: Bookmark = {
-            libraryId,
-            postId,
-            originalUrl: q.url.trim(),
-            normalizedUrl,
-            discoveredAt: now,
-            createdAt: now,
-            savedAt: null,
-            savedOrder: -1,
-            source: "manual",
-            ...old,
-            title: q.title ?? old?.title,
-            categoryId,
-            updatedAt: now,
-            previewPolicy:
-              q.localOnly || old?.previewPolicy === "local-only"
-                ? "local-only"
-                : "public-preview-allowed",
-          };
-          await db.bookmarks.put(row);
-          return row;
+          return saveBookmark(q);
         }
         case "MOVE":
         case "REMOVE": {

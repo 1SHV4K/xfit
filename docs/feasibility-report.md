@@ -559,3 +559,7 @@ The harness supplied local HTML and JS at an HTTPS test origin. Publisher traffi
 ## Phase 3 production integration
 
 The current build selects the original media on recognized History rows by default. A category can hold more references than X currently mounts. Its local count, current native matches and missing references are independent. Unsafe geometry, ambiguous timestamps and a disconnected feed restore native browsing. Public text previews and same-tab links remain available as explicit fallbacks where the feed boundary supports them. Prior signed-in playback observations and current-build fixture results have separate entries in the [Phase 3 report](phase-3-report.md).
+
+## Phase 4 per-post placement
+
+The new implementation uses the original article, action group, image and video elements. A control can be inserted below the actions in ordinary flow. A fixed-height virtual action row needs sufficient inline room for a compact control. Unsupported layouts retain explicit timestamp and permalink entry. Native history coverage still depends on the currently mounted window. See the [Phase 4 report](phase-4-report.md) for the distinction between synthetic browser results and signed-in acceptance.

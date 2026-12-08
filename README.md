@@ -1,5 +1,9 @@
 # X Bookmark Manager
 
+## Phase 4 category management
+
+Use the inline category chip on a supported post or preview card to assign it, move it, or create its first category. **Manage categories** supports rename, description, color, ordering and confirmed deletion. A deleted category’s local references move to Uncategorized. New libraries start empty. See the [Phase 4 report](docs/phase-4-report.md) and [signed-in upgrade procedure](docs/manual-testing.md#phase-4-signed-in-acceptance).
+
 Phase 2 stores local libraries in extension-owned IndexedDB. See the [database and migration reference](docs/database.md), [verification report](docs/phase-2-report.md) and [upgrade acceptance procedure](docs/manual-testing.md#phase-2-authenticated-upgrade).
 
 Phase 1 adds adaptive category navigation to the existing local extension. Build with `pnpm build` and reload `apps/extension/.output/chrome-mv3` in Chrome. The [authenticated acceptance procedure](docs/manual-testing.md#phase-1-authenticated-navigation-acceptance) covers sticky header placement, compact switching and original video playback.
@@ -8,7 +12,7 @@ Phase 0 is a local-first browser extension experiment for organizing individual 
 
 ## Phase 3 History integration
 
-Select a category on X History to show its currently mounted native posts. The extension checks the active Bookmarks tab, feed boundary, row geometry and primary timestamp before filtering. **Use preview view** opens text previews and local management controls. In All Bookmarks, point at a post or focus its timestamp and select **Categorize this post**. The picker shows an existing assignment when available.
+Select a category on X History to show its currently mounted native posts. The extension checks the active Bookmarks tab, feed boundary, row geometry and primary timestamp before filtering. **Use preview view** opens text previews and local management controls. In Phase 4, select the inline category control or use the timestamp picker. The picker shows an existing assignment when available.
 
 A change in the observed X profile suspends the current view and requests confirmation. Stored assignments stay in the same extension-owned database. See the [Phase 3 report](docs/phase-3-report.md) and [signed-in acceptance steps](docs/manual-testing.md#phase-3-signed-in-acceptance).
 
@@ -44,7 +48,7 @@ The test opens a disposable browser profile and serves synthetic HTML at the X U
 
 WXT, Manifest V3, React, strict TypeScript, Shadow DOM, Floating UI and extension local storage. Vitest covers repository and URL behavior. Playwright exercises the built extension with a real browser and worker. The normal build requests storage and matches only HTTPS x.com pages.
 
-The category feed loads public X Publish blockquotes for locally assigned posts. Drop an individual post permalink onto the bar or expand **Add by link**. Live DOM compatibility, native save confirmation, full previews, complete history and verified account switching remain open. Category creation is a disabled mock control. [Product overview](docs/product-overview.md) · [Feasibility report and checklist](docs/feasibility-report.md) · [Technical decisions](docs/technical-decisions.md) · [Manual testing](docs/manual-testing.md)
+The category feed loads public X Publish blockquotes for locally assigned posts. Drop an individual post permalink onto the bar or expand **Add by link**. Live DOM compatibility, native save confirmation, full previews, complete history and verified account switching remain open. [Product overview](docs/product-overview.md) · [Feasibility report and checklist](docs/feasibility-report.md) · [Technical decisions](docs/technical-decisions.md) · [Manual testing](docs/manual-testing.md)
 
 The corrected Phase 0 adapter recognizes legacy Bookmarks and the Bookmarks tab of History in synthetic browser tests. Likes and ambiguous History states leave the extension UI unmounted. See [History revalidation and safe diagnostics](docs/manual-testing.md#revalidate-the-history-layout-in-the-existing-chrome-profile) for the signed-in browser check.
 

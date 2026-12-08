@@ -27,11 +27,36 @@ export function BookmarkList({
   const queue = useRef<ReturnType<typeof categoryQueue<EmbedResult>> | null>(
     null,
   );
+  // A category refresh can change names or counts without changing any preview input.
+  const previewKey = JSON.stringify(
+    ordered.map((row) => [row.postId, row.normalizedUrl, row.localOnly]),
+  );
+  const cache = useRef(new Map<string, EmbedResult>());
   const sentinel = useRef<HTMLButtonElement>(null);
   useLayoutEffect(() => {
     setResults(new Map());
-    const q = categoryQueue(ordered, loadPublishedPost, (id, value) =>
-      setResults((old) => new Map(old).set(id, value)),
+    const valid = new Set(
+      ordered.map((row) =>
+        JSON.stringify([row.postId, row.normalizedUrl, row.localOnly]),
+      ),
+    );
+    for (const key of cache.current.keys())
+      if (!valid.has(key)) cache.current.delete(key);
+    const q = categoryQueue(
+      ordered,
+      async (row, signal) => {
+        const key = JSON.stringify([
+          row.postId,
+          row.normalizedUrl,
+          row.localOnly,
+        ]);
+        const cached = cache.current.get(key);
+        if (cached) return cached;
+        const result = await loadPublishedPost(row, signal);
+        if (!signal.aborted) cache.current.set(key, result);
+        return result;
+      },
+      (id, value) => setResults((old) => new Map(old).set(id, value)),
     );
     queue.current = q;
     q.reveal(4);
@@ -39,7 +64,7 @@ export function BookmarkList({
       q.dispose();
       queue.current = null;
     };
-  }, [ordered]);
+  }, [previewKey]);
   useEffect(() => {
     queue.current?.reveal(limit);
   }, [limit, ordered]);

@@ -122,7 +122,7 @@ export async function initialize(
       updatedAt: now,
     });
     await db.categories.bulkAdd(
-      categories.map((c) => ({
+      (fixture || old !== undefined ? categories : []).map((c) => ({
         ...c,
         libraryId,
         normalizedName: c.name.toLowerCase(),
