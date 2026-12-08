@@ -63,6 +63,7 @@ try {
   await b.goto("https://x.com/i/history");
   await b.getByRole("button", { name: "AI (1)" }).click();
   await a.getByRole("button", { name: "AI (1)" }).click();
+  await a.getByRole("button", { name: "Use preview view" }).click();
   await a.getByLabel("Move to category").selectOption("programming");
   await b.getByRole("button", { name: "Programming (1)" }).waitFor();
   await b.reload();
@@ -117,6 +118,19 @@ try {
     await b.getByRole("button", { name: "Programming (1)" }).count(),
     0,
   );
+  await b.getByRole("button", { name: "Confirm local library" }).click();
+  await b.getByRole("button", { name: "Uncategorized (0)" }).waitFor();
+  assert.equal(await b.getByRole("button", { name: /Programming/ }).count(), 0);
+  await a.getByRole("button", { name: "Programming (1)" }).waitFor();
+  const hint = b.locator('[data-testid="AppTabBar_Profile_Link"]');
+  await hint.evaluate((el) => el.removeAttribute("data-testid"));
+  await b.getByText("Waiting for an identifiable X profile.").waitFor();
+  await b
+    .locator("a")
+    .filter({ hasText: "Profile" })
+    .evaluate((el) => (el.dataset.testid = "loginButton"));
+  await b.getByText("Sign in to X to use your local library.").waitFor();
+  assert.equal(await b.getByRole("button", { name: "AI (0)" }).count(), 0);
   const lib = await send({ type: "ACTIVE" });
   const cdp = await ctx.newCDPSession(api);
   const versionStatus = (status) =>
@@ -248,7 +262,10 @@ try {
           postId: "1",
           categoryId: cats[0],
         });
-        const afterMove = await measure("viewAfterMove", { type: "VIEW", categoryId: cats[0] });
+        const afterMove = await measure("viewAfterMove", {
+          type: "VIEW",
+          categoryId: cats[0],
+        });
         if (afterMove.counts.byCategory[cats[0]] !== n / k + 1)
           throw Error("Stale count after move");
         await measure("repeatView", { type: "VIEW", categoryId: cats[1] });

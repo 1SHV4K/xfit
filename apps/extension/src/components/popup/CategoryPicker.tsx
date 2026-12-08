@@ -5,10 +5,12 @@ import { useCategories } from "../LibraryCategories";
 
 export function CategoryPicker({
   anchor,
+  currentCategory,
   close,
   choose,
 }: {
   anchor: HTMLElement;
+  currentCategory?: string;
   close: () => void;
   choose: (id: string | null, localOnly: boolean) => void;
 }) {
@@ -38,6 +40,7 @@ export function CategoryPicker({
       }}
     >
       <strong>Save to category</strong>
+      {currentCategory && <p>Current category · {currentCategory}</p>}
       {categories.map((c) => (
         <CategoryPickerItem
           key={c.id}
@@ -45,9 +48,6 @@ export function CategoryPicker({
           select={() => choose(c.id, localOnly)}
         />
       ))}
-      <button disabled title="Mock categories in Phase 0">
-        + Create Category
-      </button>
       <CategoryPickerItem
         label="Keep Uncategorized"
         select={() => choose(null, localOnly)}

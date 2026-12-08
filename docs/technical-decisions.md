@@ -95,3 +95,11 @@ The development panel uses a separately generated manifest, a packaged client an
 ### Reuse category counts within one worker lifetime
 
 A category switch previously counted every category index range again. On the 20,000-row benchmark this cost more than fetching the selected category. Keep a per-library snapshot in worker memory, scoped to the open Database instance. Read it after verifying library ownership, within the same transaction as the view. Invalidate on transaction completion before serving subsequent reads. Failed writes leave the previous committed snapshot usable. All tabs use the same worker, and reactivation starts with an empty cache. Cold-count latency remains visible in the benchmark.
+
+## Phase 3 production selection
+
+History uses automatic native filtering when the selected category, current account hint and measured feed are ready. The renderer rechecks primary identities and placement on native mutations. Rejected scans release ownership of row visibility. Preview cards require an explicit view switch in automatic History mode. The legacy route and the existing false native preference retain their preview path.
+
+The global profile navigation link supplies a local context hint. The worker owns the installation identity, guest owner, library binding and authorization. The page drops responses when the hint changes, and the account-keyed React subtree disposes its transient UI. Back-navigation restoration includes the tab, history entry and account. Phase 3 retains the Phase 2 schema and cache.
+
+X limits service access to its published interfaces and restricts scraping. This implementation uses a user-selected category and the currently mounted interface. It has no historical crawler or private endpoint. X has not approved this integration. Distribution still requires a review of the deployed behavior and accurate Chrome Store privacy disclosures, including explicit public previews sent to X Publish. [X Terms](https://x.com/en/tos) · [Chrome Web Store program policies](https://developer.chrome.com/docs/webstore/program-policies/policies)

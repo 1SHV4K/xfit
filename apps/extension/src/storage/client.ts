@@ -1,16 +1,13 @@
 import { useSyncExternalStore } from "react";
 import { browser } from "wxt/browser";
 import type { Operation, OperationResults, ServiceResponse } from "@xbm/shared";
-const profile = 'a[data-testid="AppTabBar_Profile_Link"]';
-function activeAccount() {
-  const links = document.querySelectorAll<HTMLAnchorElement>(profile);
-  if (links.length !== 1) return null;
-  const url = new URL(links[0]!.href);
-  return url.origin === "https://x.com"
-    ? (/^\/([a-z0-9_]{1,15})\/?$/i.exec(url.pathname)?.[1]?.toLowerCase() ??
-        null)
-    : null;
-}
+import {
+  accountHint,
+  accountSnapshot,
+  profileSelector,
+  loginSelector,
+} from "../integration/x/account-context";
+const profile = [profileSelector, loginSelector].join(",");
 function subscribe(notify: () => void) {
   const observer = new MutationObserver((records) => {
     if (
@@ -18,7 +15,9 @@ function subscribe(notify: () => void) {
         r.type === "attributes"
           ? r.target instanceof Element &&
             (r.target.matches(profile) ||
-              r.oldValue === "AppTabBar_Profile_Link")
+              ["AppTabBar_Profile_Link", "loginButton"].includes(
+                r.oldValue ?? "",
+              ))
           : [...r.addedNodes, ...r.removedNodes].some(
               (n) =>
                 n instanceof Element &&
@@ -37,14 +36,14 @@ function subscribe(notify: () => void) {
   return () => observer.disconnect();
 }
 export function useAccount() {
-  return useSyncExternalStore(subscribe, activeAccount);
+  return useSyncExternalStore(subscribe, accountSnapshot);
 }
 export async function call<O extends Operation>(
   account: string,
   operation: O,
   confirm = false,
 ): Promise<OperationResults[O["type"]]> {
-  if (account !== activeAccount())
+  if (account !== accountHint(document))
     throw Error("X account changed. Reopen the local library.");
   const result: ServiceResponse<OperationResults[O["type"]]> =
     await browser.runtime.sendMessage({
@@ -53,6 +52,8 @@ export async function call<O extends Operation>(
       operation,
       confirm,
     });
+  if (account !== accountHint(document))
+    throw Error("X account context changed.");
   if (!result?.ok)
     throw Object.assign(
       Error(result?.error?.message ?? "Local database unavailable."),

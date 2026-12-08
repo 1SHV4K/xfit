@@ -212,3 +212,12 @@ await (async () => {
 ```
 
 Save the result. Reload **the same extension card**, refresh History, wait for the category counts, reopen its service worker and run the comparison again. Compare the two reports. The marker digest should be identical, the row counts should both be one, and all the comparison flags should be true for the recorded baseline. This second reload also activates the count-cache build.
+
+## Phase 3 signed-in acceptance
+
+1. In Chrome's extensions manager reload the **existing** X Bookmark Manager card pointing to `apps/extension/.output/chrome-mv3`. Refresh the existing X History tab and select Bookmarks. Record the baseline, including AI (1). The normal production interface has no diagnostics or disabled management placeholders.
+2. With the AI video mounted in All Bookmarks, select AI. Verify one matching article, the same original player, advancing playback and zero publisher cards. Switch back to All Bookmarks. An explicit previous native opt-out is honored.
+3. Point at the genuine AI post or focus its timestamp and select **Categorize this post**. Confirm its current assignment, choose Programming, verify the counts in a second History tab, then use the same action to restore AI. Refresh and verify both the baseline and X's native bookmark state.
+4. Scroll until the compact navigator appears. Switch categories, dismiss its popup and scroll to top. Check that the expanded section ends before the first article. Select Likes, return to Bookmarks, then navigate Home and Back. Expect one category interface.
+5. Check a second X account only if already available. Switching hints should close open pickers, release hidden rows and require confirmation before showing that account's library. Unknown and signed-out states withhold library data. Record real account-switch results separately from fixture results.
+6. For maintenance, `integration.disableNative: true` in extension local storage disables automatic filtering. `phase0.nativeValidation: false` preserves an existing opt-out. An absent legacy key selects automatic mode. `integration.diagnostics: true` explicitly reveals the developer panel in production. Changes are observed by open tabs. Preview mode displays text or a local reference and preserves each bookmark's privacy preference.

@@ -31,6 +31,13 @@ const context = await chromium.launchPersistentContext("", {
   args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
 });
 try {
+  // Exercise the explicit preview preference across all three builds.
+  const worker =
+    context.serviceWorkers()[0] ??
+    (await context.waitForEvent("serviceworker"));
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ "phase0.nativeValidation": false }),
+  );
   if (process.env.CHECK_CHROME_UI === "1") {
     const manager = context.pages()[0];
     await manager.goto("chrome://extensions");
@@ -109,7 +116,7 @@ try {
   assert.equal(await native.evaluate((el) => el.style.display), "grid");
   await button("Programming (1)").click();
   await host.getByLabel("Move to category").selectOption("ai");
-  await host.getByText("No local links in this category.").waitFor();
+  await host.getByText("No bookmarks in Programming yet.").waitFor();
   await page.getByRole("button", { name: "Home", exact: true }).click();
   await host.waitFor({ state: "detached" });
   assert.equal(await native.evaluate((el) => el.style.display), "grid");

@@ -1,3 +1,4 @@
+import { nativeCapabilities } from "../integration/x/capabilities";
 import {
   watchNativeCategory,
   type NativeSummary,
@@ -22,6 +23,7 @@ export function useBookmarkRenderer(
     () => ({ feed, selected, rows, validateNative, rowsOnly }),
     [feed, selected, rows, validateNative, rowsOnly],
   );
+  const [failure, setFailure] = useState<typeof transition>();
   const previousHidden = useRef(false);
   const [scan, setScan] = useState<{
     transition: typeof transition;
@@ -42,14 +44,20 @@ export function useBookmarkRenderer(
         feed,
         rows,
         rowsOnly,
-        (ids, summary, beforeFiltering) =>
+        (ids, summary, beforeFiltering) => {
+          setFailure(undefined);
           setScan({
             transition,
             ids,
             summary,
             beforeFiltering,
             previousHidden: restored,
-          }),
+          });
+        },
+        () => {
+          setScan(undefined);
+          setFailure(transition);
+        },
       );
       return () => {
         previousHidden.current = release();
@@ -73,7 +81,7 @@ export function useBookmarkRenderer(
   ]);
   const scanned = scan?.transition === transition;
   const native = validateNative
-    ? scanned && !scan?.summary.reason
+    ? scanned && nativeCapabilities(scan?.summary).exclusiveFeedSupported
     : fixtureNative;
   const mode: FeedMode =
     selected === "all"
@@ -82,7 +90,9 @@ export function useBookmarkRenderer(
         ? "unavailable"
         : native
           ? "native-category"
-          : "preview-category";
+          : validateNative
+            ? "unavailable"
+            : "preview-category";
   const hideFeed = selected !== "all" && !native && !validateNative;
   useLayoutEffect(() => {
     if (!feed || !hideFeed) return;
@@ -120,9 +130,10 @@ export function useBookmarkRenderer(
   // Native mode follows X row order. Historical previews are an explicit alternate view.
   return {
     mode,
+    failed: failure === transition,
     scan: scanned ? scan : undefined,
     native,
     rendered: native ? (validateNative ? scan!.ids : visible) : [],
-    links: validateNative && (native || !scanned) ? [] : missing,
+    links: validateNative ? [] : missing,
   };
 }

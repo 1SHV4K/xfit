@@ -555,3 +555,7 @@ The harness supplied local HTML and JS at an HTTPS test origin. Publisher traffi
 **Product decision.** To guarantee rich media for individually recorded public posts with this architecture, allow a user-selected viewing surface outside the existing X document, or obtain a supported rich integration permitted by X History. Restricting a native approach to already loaded posts would also narrow historical coverage and would still require live validation.
 
 [Ordinary webpage](../experiments/web-renderer/README.md) · [Static build](../apps/embed-renderer/) · [Reproduction, signed-in check and deployment instructions](manual-testing.md#reproduce-the-media-experiments)
+
+## Phase 3 production integration
+
+The current build selects the original media on recognized History rows by default. A category can hold more references than X currently mounts. Its local count, current native matches and missing references are independent. Unsafe geometry, ambiguous timestamps and a disconnected feed restore native browsing. Public text previews and same-tab links remain available as explicit fallbacks where the feed boundary supports them. Prior signed-in playback observations and current-build fixture results have separate entries in the [Phase 3 report](phase-3-report.md).

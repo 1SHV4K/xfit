@@ -12,9 +12,6 @@ const ctx = await chromium.launchPersistentContext("", {
 try {
   const worker =
     ctx.serviceWorkers()[0] ?? (await ctx.waitForEvent("serviceworker"));
-  await worker.evaluate(() =>
-    chrome.storage.local.set({ "phase0.nativeValidation": true }),
-  );
   const html = await readFile("tests/fixtures/history-page.html", "utf8");
   const page = await ctx.newPage();
   page.setDefaultTimeout(5000);
@@ -56,6 +53,14 @@ try {
     };
   });
   const host = page.locator("x-bookmark-library");
+  await host.getByRole("button", {name: "AI (0)"}).waitFor();
+  await worker.evaluate(() => {
+    self.testViewReads = 0;
+    chrome.runtime.onMessage.addListener(msg => {
+      if (msg.type === "DATABASE" && msg.operation?.type === "VIEW") self.testViewReads++;
+    });
+  });
+  assert.equal(await host.getByText("Native renderer diagnostics").count(), 0);
   await page.getByText("Timestamp 991").first().hover();
   await host.getByText("Categorize this post").click();
   await host
@@ -66,7 +71,8 @@ try {
   const origin = await page.evaluate(() => performance.timeOrigin);
   const fullHeight = (await page.locator("#bookmarks").boundingBox()).height;
   await host.getByRole("button", { name: "AI (1)" }).click();
-  await host.getByText("1 native post available", { exact: false }).waitFor();
+  await page.locator("#bookmarks article:visible").first().waitFor();
+  await host.locator('[data-feed-mode="native-category"]').waitFor();
   assert.ok(
     (await page.locator("#bookmarks").boundingBox()).height < fullHeight,
   );
@@ -82,21 +88,33 @@ try {
     ),
   );
   await refs.evaluate(({ link }) => (link.href = "/example/status/993"));
-  await host.getByText("0 native posts available", { exact: false }).waitFor();
+  await host
+    .getByText("0 of 1 saved posts are currently loaded by X.")
+    .waitFor();
   assert.equal(await host.locator("li").count(), 0);
   await refs.evaluate(({ link }) => (link.href = "/example/status/991"));
-  await host.getByText("1 native post available", { exact: false }).waitFor();
+  await page.locator("#bookmarks article:visible").first().waitFor();
+  await host.locator('[data-feed-mode="native-category"]').waitFor();
+  const reads = await worker.evaluate(() => self.testViewReads);
+  await refs.evaluate(async ({match}) => {
+    match.append(document.createTextNode("unrelated update"));
+    await new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+  });
+  assert.equal(await worker.evaluate(() => self.testViewReads), reads);
   assert.equal(previews, 0);
   await host.getByText("Use preview view").click();
   await host.getByRole("link", { name: "Open on X" }).waitFor();
   await host.getByText("Use native view").click();
-  await host.getByText("1 native post available", { exact: false }).waitFor();
+  await page.locator("#bookmarks article:visible").first().waitFor();
+  await host.locator('[data-feed-mode="native-category"]').waitFor();
   await refs.evaluate(({ other }) => (other.style.position = "absolute"));
   await host
-    .getByText("Native row layout unavailable", { exact: false })
+    .getByText("This layout cannot filter posts safely.", { exact: false })
     .waitFor();
+  assert.equal(await page.locator("#bookmarks > article:visible").count(), 2);
   await refs.evaluate(({ other }) => other.style.removeProperty("position"));
-  await host.getByText("1 native post available", { exact: false }).waitFor();
+  await page.locator("#bookmarks article:visible").first().waitFor();
+  await host.locator('[data-feed-mode="native-category"]').waitFor();
   await refs.evaluate(({ match }) => match.replaceWith(match.cloneNode(true)));
   await page.waitForFunction(() =>
     document.querySelector("#bookmarks > article").checkVisibility(),
@@ -106,7 +124,10 @@ try {
     .click();
   assert.equal(await page.locator("#bookmarks > article:visible").count(), 2);
   await host.getByRole("button", { name: "Programming (0)" }).click();
-  await page.locator("#bookmarks > article").first().waitFor({state:"hidden"});
+  await page
+    .locator("#bookmarks > article")
+    .first()
+    .waitFor({ state: "hidden" });
   assert.equal(await page.locator("#bookmarks > article:visible").count(), 0);
   await host
     .getByRole("button", { name: "All Bookmarks", exact: true })
@@ -166,6 +187,9 @@ try {
   await host
     .getByRole("button", { name: "All Bookmarks", exact: true })
     .click();
+  await worker.evaluate(() =>
+    chrome.storage.local.set({ "integration.diagnostics": true }),
+  );
   await host.getByText("Native renderer diagnostics", { exact: true }).click();
   const capture = async () => {
     await host.getByText("Capture current state", { exact: true }).click();
@@ -177,7 +201,7 @@ try {
   assert.equal(initial.videos, 3);
   assert.equal(initial.virtualLayout, true);
   await host.getByRole("button", { name: "Programming (1)" }).click();
-  await host.getByText("1 native post available", { exact: false }).waitFor();
+  await host.locator('[data-feed-mode="native-category"]').waitFor();
   const report = await capture();
   assert.deepEqual(report.beforeFiltering, {
     feedVisible: true,

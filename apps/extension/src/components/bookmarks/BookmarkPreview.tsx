@@ -1,3 +1,4 @@
+import { accountHint } from "../../integration/x/account-context";
 import { browser } from "wxt/browser";
 import { historyEntryKey } from "../../storage/category-return";
 import type { ExperimentalBookmark } from "../../types/bookmark";
@@ -32,6 +33,7 @@ export function BookmarkPreview({
               .sendMessage({
                 type: "REMEMBER_RETURN",
                 entry,
+                account: accountHint(document),
                 category: row.categoryId,
               })
               .catch(() =>

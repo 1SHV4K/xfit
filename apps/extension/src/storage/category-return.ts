@@ -7,11 +7,16 @@ export function historyEntryKey() {
   ).navigation?.currentEntry?.key;
 }
 export type ReturnMessage =
-  | { type: "REMEMBER_RETURN"; entry: string; category: string | null }
-  | { type: "READ_RETURN"; entry: string };
+  | {
+      type: "REMEMBER_RETURN";
+      entry: string;
+      account: string;
+      category: string | null;
+    }
+  | { type: "READ_RETURN"; entry: string; account: string };
 
 export async function categoryReturn(message: ReturnMessage, tabId: number) {
-  const key = "phase0.return." + tabId;
+  const key = "phase0.return." + tabId + "." + message.account;
   if (message.type === "REMEMBER_RETURN") {
     await browser.storage.session.set({
       [key]: { entry: message.entry, category: message.category },

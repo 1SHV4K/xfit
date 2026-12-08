@@ -18,7 +18,7 @@ export async function checkReportedLayout(page) {
   });
   const host = page.locator("x-bookmark-library");
   await host.getByRole("button", { name: "Programming (0)" }).click();
-  await host.getByText("No local links in this category.").waitFor();
+  await host.getByText("No bookmarks in Programming yet.").waitFor();
   const rows = page.locator("#bookmarks article");
   await rows.first().waitFor({ state: "hidden" });
   assert.equal(await page.locator("#bookmarks article:visible").count(), 0);

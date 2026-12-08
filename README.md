@@ -6,9 +6,11 @@ Phase 1 adds adaptive category navigation to the existing local extension. Build
 
 Phase 0 is a local-first browser extension experiment for organizing individual post links inside X Bookmarks. Development and production start with an empty **Local bookmarks** library on a fresh install. Paste an individual permalink copied from X to begin. Counts describe only locally recorded links. Five synthetic examples are seeded only in the fixture library.
 
-## Native-post validation
+## Phase 3 History integration
 
-The default build shows publisher previews. A developer switch in the same profile enables selective native visibility on recognized History layouts. Matching posts keep their original image and video elements, and a timestamp control opens the local category picker. The native view reports unmatched saved references. **Use preview view** accesses their existing fallback cards. [Test the existing AI video](docs/manual-testing.md#validate-the-existing-ai-video-in-authenticated-history) · [Latest feasibility results](docs/feasibility-report.md#native-preservation-and-browser-side-panel)
+Select a category on X History to show its currently mounted native posts. The extension checks the active Bookmarks tab, feed boundary, row geometry and primary timestamp before filtering. **Use preview view** opens text previews and local management controls. In All Bookmarks, point at a post or focus its timestamp and select **Categorize this post**. The picker shows an existing assignment when available.
+
+A change in the observed X profile suspends the current view and requests confirmation. Stored assignments stay in the same extension-owned database. See the [Phase 3 report](docs/phase-3-report.md) and [signed-in acceptance steps](docs/manual-testing.md#phase-3-signed-in-acceptance).
 
 ## Direct iframe decision
 

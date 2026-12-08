@@ -211,12 +211,6 @@ export function CategoryNavigation({
               {label}
             </CategoryTab>
           ))}
-          <button disabled title="Category creation is planned">
-            Create Category
-          </button>
-          <button disabled title="Category management is planned">
-            Manage Categories
-          </button>
         </div>
       </div>
       {compact &&

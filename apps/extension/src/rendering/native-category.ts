@@ -145,6 +145,7 @@ export function watchNativeCategory(
     summary: NativeSummary,
     beforeFiltering: { feedVisible: boolean; visibleArticles: number },
   ) => void,
+  onFailure: () => void,
 ) {
   let hiddenCount = 0;
   const presentation = new VirtualPresentation();
@@ -163,13 +164,6 @@ export function watchNativeCategory(
     };
     if (summary.reason) {
       hide.clear();
-      if (summary.context === "history-bookmarks" && feed.isConnected) {
-        if (rowsOnly)
-          for (const { article } of rows) {
-            if (feed.contains(article)) hide.add(article);
-          }
-        else hide.add(feed);
-      }
     }
     presentation.apply(
       summary.reason ? null : list,
@@ -188,6 +182,16 @@ export function watchNativeCategory(
       report([...matched], summary, beforeFiltering);
     }
   }
+  function reconcile() {
+    try {
+      sync();
+    } catch {
+      presentation.clear();
+      hiddenCount = 0;
+      last = "";
+      onFailure();
+    }
+  }
   const observer = new MutationObserver((records) => {
     if (
       records.some(
@@ -198,7 +202,7 @@ export function watchNativeCategory(
           !record.target.parentElement?.closest("article"),
       )
     )
-      sync();
+      reconcile();
   });
   observer.observe(feed, {
     childList: true,
@@ -213,7 +217,7 @@ export function watchNativeCategory(
       "aria-hidden",
     ],
   });
-  sync();
+  reconcile();
   return () => {
     observer.disconnect();
     presentation.clear();

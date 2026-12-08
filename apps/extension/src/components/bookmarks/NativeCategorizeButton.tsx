@@ -1,4 +1,4 @@
-import { autoUpdate, computePosition, flip, shift } from "@floating-ui/dom";
+import { autoUpdate, computePosition, flip, shift, hide } from "@floating-ui/dom";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { primaryPermalink } from "../../rendering/native-post-identity";
 
@@ -15,16 +15,13 @@ export function NativeCategorizeButton({
   const button = useRef<HTMLButtonElement>(null);
   useEffect(() => {
     function inspect(event: Event) {
-      const link =
+      const article =
         event.target instanceof Element
-          ? event.target.closest<HTMLAnchorElement>("a[href]")
+          ? event.target.closest<HTMLElement>("article")
           : null;
-      const article = link?.closest<HTMLElement>("article");
       setTarget(
-        article &&
-          link?.querySelector("time") &&
-          primaryPermalink(article)?.link === link
-          ? link
+        article && feed.contains(article)
+          ? (primaryPermalink(article)?.link ?? null)
           : null,
       );
     }
@@ -47,13 +44,13 @@ export function NativeCategorizeButton({
       void computePosition(target, el, {
         strategy: "fixed",
         placement: "right-start",
-        middleware: [flip(), shift({ padding: 4 })],
-      }).then(({ x, y }) => {
+        middleware: [flip(), shift({ padding: 4 }), hide()],
+      }).then(({ x, y, middlewareData }) => {
         if (live)
           Object.assign(el.style, {
             left: x + "px",
             top: y + "px",
-            visibility: "visible",
+            visibility: middlewareData.hide?.referenceHidden ? "hidden" : "visible",
           });
       });
     });

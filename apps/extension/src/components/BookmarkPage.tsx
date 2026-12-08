@@ -1,5 +1,6 @@
 import { NativeRendererDiagnostics } from "./bookmarks/NativeRendererDiagnostics";
 import { NativeCategorizeButton } from "./bookmarks/NativeCategorizeButton";
+import { isHistoryPage } from "../integration/x/routes";
 import { primaryPermalink } from "../rendering/native-post-identity";
 import {
   ALL_BOOKMARKS_VIEW,
@@ -18,7 +19,7 @@ import { CategoryFeed } from "./bookmarks/CategoryFeed";
 import { CategoryPicker } from "./popup/CategoryPicker";
 import { observeFixtureSave } from "../integration/x/bookmark-button-adapter";
 import type { ExperimentalBookmark } from "../types/bookmark";
-import { normalizePostUrl } from "../utils/post-url";
+import { extractPostId, normalizePostUrl } from "../utils/post-url";
 
 type PageProps = {
   feed: HTMLElement | null;
@@ -26,15 +27,64 @@ type PageProps = {
   initialCategory: string | null;
   remember: (id: string | null) => void;
 };
+// Shared across host/header replacements in this document only.
+let lastLibraryHint: string | undefined;
 export function BookmarkPage(props: PageProps) {
   const account = useAccount();
-  if (!account)
+  const [confirmed, setConfirmed] = useState(lastLibraryHint ?? account);
+  const [resetSelection, setResetSelection] = useState(false);
+  const [switchError, setSwitchError] = useState("");
+  const previous = useRef(account);
+  const hasObserved = useRef(!!lastLibraryHint || !account.startsWith(":"));
+  if (previous.current !== account) {
+    previous.current = account;
+    setConfirmed(hasObserved.current ? "" : account);
+    if (!account.startsWith(":")) hasObserved.current = true;
+  }
+  useEffect(() => {
+    if (!account.startsWith(":") && account === confirmed)
+      lastLibraryHint = account;
+  }, [confirmed, account]);
+  if (account.startsWith(":"))
     return (
       <p role="status">
-        Local library unavailable until the active X profile is identifiable.
+        {account === ":signed-out"
+          ? "Sign in to X to use your local library."
+          : "Waiting for an identifiable X profile."}
       </p>
     );
-  return <LibraryPage key={account} {...props} account={account} />;
+  if (confirmed !== account)
+    return (
+      <section>
+        <p>X account context changed. Open the local library for @{account}?</p>
+        <button
+          onClick={async () => {
+            try {
+              await call(account, { type: "ACTIVE" }, true);
+              props.remember("all");
+              setSwitchError("");
+              setResetSelection(true);
+              setConfirmed(account);
+            } catch {
+              setSwitchError(
+                "Your local library could not be opened. Try again.",
+              );
+            }
+          }}
+        >
+          Confirm local library
+        </button>
+        {switchError && <p role="alert">{switchError}</p>}
+      </section>
+    );
+  return (
+    <LibraryPage
+      key={account}
+      {...props}
+      initialCategory={resetSelection ? "all" : props.initialCategory}
+      account={account}
+    />
+  );
 }
 function LibraryPage({
   account,
@@ -43,12 +93,13 @@ function LibraryPage({
   initialCategory,
   remember,
 }: PageProps & { account: string }) {
+  const historyPage = isHistoryPage(new URL(location.href));
   const [view, setView] = useState<{ data: View; selection: string | null }>();
   const [revision, refresh] = useState(0);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [selected, select] = useState<string | null>(initialCategory);
   const libraryReady = !!view && view.selection === selected;
-  const [experimental, setExperimental] = useState(false);
+  const [nativeEnabled, setNativeEnabled] = useState<boolean | undefined>();
   const [diagnosticsUnlocked, setDiagnosticsUnlocked] = useState(false);
   const [preview, setPreview] = useState(false);
   const [picking, setPicking] = useState(false);
@@ -62,18 +113,56 @@ function LibraryPage({
     title?: string;
     timestamp?: HTMLAnchorElement;
   } | null>(null);
+  const [currentCategory, setCurrentCategory] = useState<string>();
+  useEffect(() => {
+    let active = true;
+    setCurrentCategory(undefined);
+    if (picker?.timestamp) {
+      void call(account, { type: "GET", postId: extractPostId(picker.url) })
+        .then((row) => {
+          if (active && row) setCurrentCategory(row.categoryId);
+        })
+        .catch(() => {});
+    }
+    return () => {
+      active = false;
+    };
+  }, [account, picker]);
   const [error, setError] = useState("");
   const close = useCallback(() => setPicker(null), []);
   useEffect(() => {
     let live = true;
-    browser.storage.local.get("phase0.nativeValidation").then((value) => {
-      if (live && location.pathname === "/i/history")
-        setExperimental(value["phase0.nativeValidation"] === true);
-    });
+    const keys = [
+      "phase0.nativeValidation",
+      "integration.diagnostics",
+      "integration.disableNative",
+    ];
+    let version = 0;
+    const readPreferences = async () => {
+      const ticket = ++version;
+      try {
+        const value = await browser.storage.local.get(keys);
+        if (!live || ticket !== version) return;
+        setNativeEnabled(
+          historyPage &&
+            value["phase0.nativeValidation"] !== false &&
+            value["integration.disableNative"] !== true,
+        );
+        setDiagnosticsUnlocked(value["integration.diagnostics"] === true);
+      } catch {
+        if (live && ticket === version) setNativeEnabled(false);
+      }
+    };
+    const onPreferences = (changes: Record<string, unknown>, area: string) => {
+      if (area === "local" && keys.some((key) => Object.hasOwn(changes, key)))
+        void readPreferences();
+    };
+    void readPreferences();
+    browser.storage.onChanged.addListener(onPreferences);
     const entry = historyEntryKey();
     if (entry)
       browser.runtime
-        .sendMessage({ type: "READ_RETURN", entry })
+        .sendMessage({ type: "READ_RETURN", entry, account })
         .then((value) => {
           if (live && !interacted.current && value && "category" in value) {
             remember(value.category);
@@ -88,6 +177,7 @@ function LibraryPage({
       stop = observeFixtureSave((anchor, url) => setPicker({ anchor, url }));
     return () => {
       live = false;
+      browser.storage.onChanged.removeListener(onPreferences);
       stop?.();
     };
   }, []);
@@ -100,7 +190,7 @@ function LibraryPage({
       try {
         const categoryId =
           selected === "all"
-            ? experimental
+            ? diagnosticsUnlocked || import.meta.env.MODE === "development"
               ? "ai"
               : ALL_BOOKMARKS_VIEW
             : (selected ?? UNCATEGORIZED_ID);
@@ -122,7 +212,11 @@ function LibraryPage({
           setNeedsConfirmation(
             (e as { code?: string }).code === "CONFIRM_LIBRARY",
           );
-          setError(String(e));
+          setError(
+            (e as { code?: string }).code === "CONFIRM_LIBRARY"
+              ? (e as Error).message
+              : "Your local bookmark library could not be loaded.",
+          );
         }
       }
     };
@@ -143,7 +237,7 @@ function LibraryPage({
       browser.storage.onChanged.removeListener(changed);
       window.removeEventListener("focus", load);
     };
-  }, [selected, account, experimental, revision]);
+  }, [selected, account, diagnosticsUnlocked, revision]);
   const rows = useMemo<ExperimentalBookmark[]>(
     () =>
       view?.data.bookmarks.map((b) => ({
@@ -166,9 +260,9 @@ function LibraryPage({
   const renderer = useBookmarkRenderer(
     feed,
     rowsOnly,
-    libraryReady ? selected : "all",
+    libraryReady && nativeEnabled !== undefined ? selected : "all",
     matches,
-    experimental && !preview,
+    nativeEnabled === true && !preview,
   );
   useEffect(() => {
     if (!picking || !feed || selected !== "all") return;
@@ -196,7 +290,7 @@ function LibraryPage({
     select(id);
     setPicking(false);
   }
-  if (!view)
+  if (!view || nativeEnabled === undefined)
     return (
       <section aria-label="Local bookmarks">
         <p role="status">{error || "Opening local library…"}</p>
@@ -221,12 +315,10 @@ function LibraryPage({
     <LibraryCategories.Provider value={view.data}>
       <section aria-label="Local bookmarks" data-feed-mode={renderer.mode}>
         <CategoryNavigation selected={selected} select={chooseCategory} />
-        {(experimental ||
-          diagnosticsUnlocked ||
-          import.meta.env.MODE === "development") &&
-          location.pathname === "/i/history" && (
+        {(diagnosticsUnlocked || import.meta.env.MODE === "development") &&
+          historyPage && (
             <NativeRendererDiagnostics
-              enabled={experimental}
+              enabled={nativeEnabled === true}
               preview={preview}
               mode={renderer.mode}
               feed={feed}
@@ -240,7 +332,7 @@ function LibraryPage({
                     "phase0.nativeValidation": enabled,
                   });
                   setDiagnosticsUnlocked(true);
-                  setExperimental(enabled);
+
                   setPreview(false);
                 } catch (e) {
                   setError(String(e));
@@ -248,8 +340,8 @@ function LibraryPage({
               }}
             />
           )}
-        <p>Counts are local. Public previews use X Publish.</p>
-        {experimental && selected === "all" && feed && (
+
+        {historyPage && selected === "all" && feed && (
           <NativeCategorizeButton
             feed={feed}
             choose={(anchor, timestamp, url) => {
@@ -259,14 +351,14 @@ function LibraryPage({
             }}
           />
         )}
-        {experimental && selected === "all" && feed && (
+        {historyPage && selected === "all" && feed && (
           <button aria-pressed={picking} onClick={() => setPicking(!picking)}>
             {picking
               ? "Click the primary post timestamp (or cancel here)"
               : "Categorize a native post"}
           </button>
         )}
-        {experimental && selected !== "all" && feed && (
+        {nativeEnabled && selected !== "all" && feed && (
           <button onClick={() => setPreview(!preview)}>
             {preview ? "Use native view" : "Use preview view"}
           </button>
@@ -336,6 +428,9 @@ function LibraryPage({
         {picker && (
           <CategoryPicker
             anchor={picker.anchor}
+            currentCategory={
+              currentCategory ? categoryName(currentCategory) : undefined
+            }
             close={close}
             choose={async (categoryId, localOnly) => {
               try {
@@ -377,7 +472,7 @@ function LibraryPage({
         {libraryReady && selected !== "all" && (
           <>
             <h3>
-              {categoryName(selected)} · {matches.length} locally recorded
+              {categoryName(selected)} · {matches.length} saved
             </h3>
             {!feed && (
               <p>
@@ -394,23 +489,30 @@ function LibraryPage({
                 Return to All Bookmarks
               </button>
             )}
-            {experimental && !preview && feed && (
+            {nativeEnabled && !preview && feed && (
               <p>
                 {renderer.native
-                  ? `${renderer.rendered.length} native ${renderer.rendered.length === 1 ? "post" : "posts"} available · ${matches.length - renderer.rendered.length} saved references not matched in the loaded feed.`
-                  : renderer.scan
-                    ? `Native row layout unavailable: ${renderer.scan.summary.reason}. Showing saved previews.`
+                  ? renderer.rendered.length === matches.length
+                    ? null
+                    : `${renderer.rendered.length} of ${matches.length} saved posts are currently loaded by X.`
+                  : renderer.scan || renderer.failed
+                    ? "This layout cannot filter posts safely. Showing X’s native bookmarks."
                     : "Checking native rows…"}
               </p>
             )}
-            {!experimental && renderer.native && (
-              <p>
-                {renderer.rendered.length} of {matches.length} local references
-                in the loaded fixture feed. Other saved references appear as
-                links.
-              </p>
+            {import.meta.env.MODE === "fixture" &&
+              !nativeEnabled &&
+              renderer.native && (
+                <p>
+                  {renderer.rendered.length} of {matches.length} local
+                  references in the loaded fixture feed. Other saved references
+                  appear as links.
+                </p>
+              )}
+            {!matches.length && (
+              <p>No bookmarks in {categoryName(selected)} yet.</p>
             )}
-            {feed && (renderer.links.length > 0 || matches.length === 0) && (
+            {feed && renderer.links.length > 0 && (
               <CategoryFeed
                 key={selected ?? "uncategorized"}
                 rows={renderer.links}
