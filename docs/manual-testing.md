@@ -230,3 +230,12 @@ Save the result. Reload **the same extension card**, refresh History, wait for t
 4. With the owner present, use the separate empty library. Open a genuine post's picker, create a temporary category and assign it, then refresh. Confirm the chip and count persist. Obtain owner approval before removing temporary local records to restore this library.
 5. Using disposable categories, test rename, reset of color, reorder with keyboard and drag, and deletion with a local reference. Verify another open tab follows each commit. Deleting the selected category should return to All Bookmarks.
 6. Check compact switching, scroll-to-top, expanded layout, SPA Back, Likes isolation, light/dark themes and account switching with a picker open. Record which steps actually ran, the browser width, and any unsupported placement.
+
+## Phase 4 account-switch correction
+
+Reload the existing unpacked production extension once and refresh the already-open X page to activate its new content script. Use X’s account menu thereafter. When X returns to Home, open History and select Bookmarks. During the switch sequence leave the page refresh control alone.
+
+1. On Account A record the local counts and an existing assigned label. Verify the original player.
+2. Switch to Account B, confirm its separate library if prompted, then wait for native rows. Inspect an unrecorded post before creating any category. Open Categorize, verify the empty picker if the library is fresh, and create a temporary category with **Create & assign**. Check the label, count of one, native category view, playback where applicable, and movement to Uncategorized. Check the native bookmark indicator.
+3. Switch back to A. Verify the original counts, label and player, and verify that B’s temporary category is absent. Repeat the switch in a narrow window. Obtain owner approval before removing any temporary local records.
+4. For a development-build investigation, look for the Post controls console event alongside the layout lifecycle events. Distinguish an unresolved feed from a rejected individual row, and record only counters and structural reasons. Never paste bookmark links, account handles or post content into diagnostics.

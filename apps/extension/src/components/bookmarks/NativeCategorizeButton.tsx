@@ -1,4 +1,4 @@
-import { useLayoutEffect, useEffect, useState } from "react";
+import { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { primaryPermalink } from "../../rendering/native-post-identity";
 import { extractPostId } from "../../utils/post-url";
@@ -25,7 +25,7 @@ function placement(article: HTMLElement, feed: HTMLElement) {
         '[data-testid="reply"],[data-testid="like"],[data-testid="unlike"]',
       ),
   );
-  if (bars.length !== 1) return null;
+  if (bars.length !== 1) return "action group absent or ambiguous";
   const bar = bars[0]!,
     parent = bar.parentElement!;
   for (
@@ -47,7 +47,7 @@ function placement(article: HTMLElement, feed: HTMLElement) {
       style.flexWrap !== "nowrap" ||
       box.height < 20
     )
-      return null;
+      return "unsupported virtual action row";
     const siblings = Array.from(bar.children).filter(
       (el) => el.localName !== "x-bookmark-action",
     );
@@ -72,14 +72,16 @@ function placement(article: HTMLElement, feed: HTMLElement) {
     }, 0);
     const free =
       box.width - used - siblings.length * (parseFloat(style.columnGap) || 0);
-    return free >= 88 ? { parent: bar, before: null, compact: true } : null;
+    return free >= 88
+      ? { parent: bar, before: null, compact: true }
+      : "insufficient inline space";
   }
   const layout = getComputedStyle(parent);
   if (
     !["block", "flow-root"].includes(layout.display) &&
     !(layout.display === "flex" && layout.flexDirection === "column")
   )
-    return null;
+    return "unsupported action group parent";
   return { parent, before: bar.nextElementSibling, compact: false };
 }
 export function NativeCategorizeButton({
@@ -99,6 +101,8 @@ export function NativeCategorizeButton({
   );
   const [unsupported, setUnsupported] = useState(false);
   const [issue, setIssue] = useState("");
+  const latestView = useRef(view);
+  latestView.current = view;
   useLayoutEffect(() => {
     const owned = new Map<HTMLElement, Slot>();
     let frame = 0;
@@ -110,10 +114,16 @@ export function NativeCategorizeButton({
       const active = new Set<HTMLElement>();
       let changed = false;
       let unavailable = false;
+      const rejected: Record<string, number> = {};
+      let resolved = 0;
       for (const article of articles) {
         const ref = primaryPermalink(article),
           slot = ref && placement(article, feed);
-        if (!ref || !slot) {
+        if (ref) resolved++;
+        if (!ref || !slot || typeof slot === "string") {
+          const reason =
+            typeof slot === "string" ? slot : "primary timestamp unresolved";
+          rejected[reason] = (rejected[reason] ?? 0) + 1;
           if (article.getClientRects().length) unavailable = true;
           continue;
         }
@@ -154,6 +164,28 @@ export function NativeCategorizeButton({
         }
       for (const host of feed.querySelectorAll("x-bookmark-action"))
         if (!host.shadowRoot) host.remove();
+      if (
+        import.meta.env.MODE === "development" &&
+        (!articles.length || unavailable || changed)
+      )
+        console.debug("[X Bookmark Manager] Post controls", {
+          context:
+            location.pathname === "/i/history"
+              ? "history-bookmarks"
+              : "legacy-bookmarks",
+          libraryConfirmed: true,
+          categories: latestView.current.categories.length,
+          localReferences: latestView.current.counts.total,
+          discovered: articles.length,
+          resolved,
+          eligible: active.size,
+          mounted: owned.size,
+          rejected: articles.length - active.size,
+          reasons: rejected,
+          lifecycle: "observing",
+          observerConnected: true,
+          reconciledAfterConfirmation: true,
+        });
       setUnsupported(unavailable);
       if (changed) setSlots([...owned.values()]);
     }
@@ -197,7 +229,13 @@ export function NativeCategorizeButton({
             postIds: list.slice(i, i + 128),
           }),
         );
-        if (!live) return;
+        if (!live) {
+          if (import.meta.env.MODE === "development")
+            console.debug(
+              "[X Bookmark Manager] Discarded stale assignment response",
+            );
+          return;
+        }
       }
       if (live) {
         setAssignments(result);

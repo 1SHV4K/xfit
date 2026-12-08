@@ -54,7 +54,28 @@ Final disposable-profile worker round trips in milliseconds:
 
 The supplied Phase 3 warm result was 13.1 ms. Warm reads remained in that range across three runs. The first view after a move rebuilt counts and ranged from 193.1 to 225.2 ms at 20,000 records. The benchmark measures worker round trips and excludes browser layout and paint.
 
-## Authenticated acceptance
+## Account-switch correction
+
+The owner confirmed the original account’s Phase 4 controls, assignment indicators, movement, management, navigation and native media. On the installed Phase 4 build we independently saw three genuine posts on Account A with two assigned controls and one Categorize control. Switching through X’s account menu opened Home. Returning to History on Account B displayed All Bookmarks and an active local library. A read-only snapshot found seven articles under one `Timeline: Bookmarks`, zero action hosts, one article-local tab list and zero unrelated navigation controls in the timeline. Each article had one primary author header and one candidate action group. The earlier timestamp-picker fallback was also absent, which places the failure upstream of individual post placement.
+
+The unlinked History layout wraps its named timeline in a region. The old immediate-sibling semantic check missed it. The structural fallback rejected the following branch whenever any descendant matched a tab list, including controls inside a post. Returning a null feed prevented the post-control controller from mounting. The catalog and assignment counts do not participate in this decision. The original browser regression confirmed the destination navigation and immediately switched to Likes without asserting that a destination post had a button.
+
+The resolver now recognizes the unique wrapped Bookmarks timeline when the active History tab is confirmed, all visible candidate articles belong to that timeline, it follows and is disjoint from the navigation block, and it contains no external page controls. This boundary permits row-only presentation. Existing placement and primary timestamp checks still run for each article. An account change unmounts the account-keyed library subtree, closes its picker, restores native visibility and disposes observers and hosts. After confirmation the new library-keyed controller scans already-mounted rows and observes replacements. Each batch lookup has a cancellation flag. Missing assignments display Categorize.
+
+Development console diagnostics report confirmation, context, counts, boundary availability, discovered articles, resolved identities, placement results, observer state, reconciliation and discarded assignment responses. The messages contain structural counts and rejection reasons. The production manifest retains only storage permission and the existing HTTPS X match.
+
+**Correction checklist**
+
+- [x] Reproduced on the original build after switching genuine accounts. Confirmed the new boundary predicate against the affected live timeline.
+- [x] The new browser regression failed on the old bundle at the first destination post, even though its navigation was visible. It passed after the fix.
+- [x] Exercised zero categories and references, independent category creation, atomic create-and-assign, counts and labels, repeated account switches, reused article and video nodes, delayed rows, and confirmation after the feed was already present.
+- [x] Held a real assignment lookup pending with an IndexedDB transaction while switching accounts, then verified the destination assignment and switch-back results. All switches in the regression use one page without refreshing.
+- [x] Frozen installation, strict TypeScript, 42 unit tests, production/development/fixture builds, the targeted switch regression, and native, storage and category-management browser suites passed. The full unpacked browser suites passed for all three builds, including adaptive navigation, Likes isolation and SPA recovery. The 20,000-record warm view measured 10.2 ms.
+- [ ] Reload corrected unpacked extension in the signed-in profile, perform the genuine B assignment/movement, then repeat A → B → A and verify playback. No genuine assignments were changed in the diagnosis. The supplied correction attachment contained text only.
+
+Correction source files are `integration/x/feed-boundary-resolver.ts`, `components/BookmarkPage.tsx` and `components/bookmarks/NativeCategorizeButton.tsx` under `apps/extension/src/`. The new regression is `tests/account-switch-browser.mjs`. Run it with `node tests/account-switch-browser.mjs` after the production build. Documentation and the three packaged content scripts were updated. The database schema, worker authorization and index definitions required no changes.
+
+## Initial Phase 4 authenticated acceptance (before owner follow-up)
 
 The owner reports that a second genuine X account requested a separate local library and displayed All Bookmarks and Uncategorized. This is evidence for that account and that flow. The current chat located the signed-in History Bookmarks page, where the new Create category control was absent. The browser connection cannot operate the Chrome-internal extensions manager. Phase 4 signed-in tests A–F remain pending reload of the existing unpacked extension. No genuine assignments or native bookmark states were changed during this work. The attachment contained the Phase 4 text only. The narrow automated check used a 355-pixel viewport.
 

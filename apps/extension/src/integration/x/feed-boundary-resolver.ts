@@ -42,6 +42,38 @@ export function resolveFeedBoundary(
       : null;
   if (semantic)
     return { feed: semantic, reason: "semantic timeline", rowsOnly: false };
+  // Authenticated History can wrap the named timeline in a region and an
+  // anonymous branch after the header. A post's media carousel has its own
+  // tablist. Only chrome outside a post can invalidate this row-only boundary.
+  if (!id && posts.length) {
+    const timelines = Array.from(
+      column.querySelectorAll<HTMLElement>(
+        'section[role="region"] [aria-label="Timeline: Bookmarks" i]',
+      ),
+    ).filter((el) => !el.closest('article,[hidden],[aria-hidden="true"]'));
+    const timeline = timelines[0];
+    if (
+      timelines.length === 1 &&
+      timeline &&
+      !block.contains(timeline) &&
+      !timeline.contains(block) &&
+      block.compareDocumentPosition(timeline) &
+        Node.DOCUMENT_POSITION_FOLLOWING &&
+      posts.every((post) => timeline.contains(post)) &&
+      !Array.from(
+        timeline.querySelectorAll(
+          selectors.surroundingControls +
+            ',header,[role="tablist"],[role="tabpanel"],aside,footer',
+        ),
+      ).some((control) => !control.closest("article"))
+    ) {
+      return {
+        feed: timeline,
+        reason: "wrapped Bookmarks timeline",
+        rowsOnly: true,
+      };
+    }
+  }
   // Live report: the host ends a post-free navigation wrapper. All posts
   // occur elsewhere in the column. Find a disjoint following branch.
   const chrome = block.parentElement;

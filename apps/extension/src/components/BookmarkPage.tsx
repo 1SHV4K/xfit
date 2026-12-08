@@ -334,6 +334,23 @@ function LibraryPage({
     setPicking(false);
     setPicker(null);
   }
+  useEffect(() => {
+    if (import.meta.env.MODE === "development" && !feed)
+      console.debug("[X Bookmark Manager] Post controls", {
+        context: historyPage ? "history-bookmarks" : "legacy-bookmarks",
+        libraryConfirmed: libraryReady,
+        categories: view?.data.categories.length,
+        localReferences: view?.data.counts.total,
+        discovered: document.querySelectorAll(
+          'main [data-testid="primaryColumn"] article',
+        ).length,
+        eligible: 0,
+        mounted: 0,
+        reason: "waiting for verified feed boundary",
+        observerConnected: false,
+        reconciledAfterConfirmation: false,
+      });
+  }, [feed, libraryReady, view, historyPage]);
   if (!view || nativeEnabled === undefined)
     return (
       <section aria-label="Local bookmarks">
@@ -398,6 +415,7 @@ function LibraryPage({
 
         {feed && libraryReady && (selected === "all" || renderer.native) && (
           <NativeCategorizeButton
+            key={view.data.libraryId}
             account={account}
             view={view.data}
             feed={feed}
