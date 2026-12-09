@@ -29,49 +29,28 @@ export function virtualCell(article: HTMLElement, feed: HTMLElement | null) {
   return null;
 }
 
-// Disable our stylesheet while measuring so every rescan sees X's latest
-// geometry. React can continue updating its own inline transforms and heights.
-export class VirtualPresentation {
+// Normal-flow rows can be hidden without changing positioning. Virtual cells
+// and their spacer always retain the site's geometry.
+export class RowPresentation {
   private readonly attribute = "data-xbm-" + crypto.randomUUID();
   private readonly sheet = new CSSStyleSheet();
-  private readonly marked = new Set<HTMLElement>();
+  private marked = new Set<HTMLElement>();
   constructor() {
-    const attr = this.attribute;
-    this.sheet.replaceSync(`[${attr}="hidden"] {display:none!important}
-      [${attr}="list"] { min-height:0!important; height:auto!important; overflow:clip!important }
-      [${attr}="cell"] { position:relative!important; transform:none!important; inset:auto!important }`);
+    this.sheet.replaceSync(`[${this.attribute}] {display:none!important}`);
   }
-  measure() {
-    this.sheet.disabled = true;
+  hides(article: HTMLElement) {
+    return !!article.closest(`[${this.attribute}]`);
   }
-  apply(
-    list: HTMLElement | null,
-    cells: HTMLElement[],
-    hidden: Set<HTMLElement>,
-  ) {
-    const next = new Set<HTMLElement>([...cells, ...hidden]);
-    if (list) next.add(list);
-    for (const el of this.marked)
-      if (!next.has(el)) {
-        el.removeAttribute(this.attribute);
-        this.marked.delete(el);
-      }
-    for (const el of next) {
-      const value = hidden.has(el) ? "hidden" : el === list ? "list" : "cell";
-      if (el.getAttribute(this.attribute) !== value)
-        el.setAttribute(this.attribute, value);
-      this.marked.add(el);
-    }
+  apply(next: Set<HTMLElement>) {
+    for (const el of this.marked) if (!next.has(el)) el.removeAttribute(this.attribute);
     if (next.size && !document.adoptedStyleSheets.includes(this.sheet))
       document.adoptedStyleSheets.push(this.sheet);
-    this.sheet.disabled = false;
+    for (const el of next) if (!this.marked.has(el)) el.setAttribute(this.attribute, "");
+    this.marked = next;
   }
   clear() {
-    for (const el of this.marked) el.removeAttribute(this.attribute);
-    this.marked.clear();
+    this.apply(new Set());
     if (document.adoptedStyleSheets.includes(this.sheet))
-      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(
-        (s) => s !== this.sheet,
-      );
+      document.adoptedStyleSheets = document.adoptedStyleSheets.filter(s => s !== this.sheet);
   }
 }

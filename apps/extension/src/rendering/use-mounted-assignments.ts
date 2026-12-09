@@ -1,6 +1,7 @@
-import { useEffect, useLayoutEffect, useState } from "react";
+import { browser } from "wxt/browser";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import type { View } from "@xbm/shared";
-import { discoverRows } from "./native-row-discovery";
+import { discoverRows, relevantRowMutation } from "./native-row-discovery";
 import { call } from "../storage/client";
 import { extractPostId } from "../utils/post-url";
 import { findBookmarksPageContainer } from "../integration/x/page-adapter";
@@ -12,14 +13,18 @@ export function useMountedAssignments(
   account: string,
   view: View | undefined,
   feed: HTMLElement | null,
+  revision: number,
 ) {
   const [ids, setIds] = useState<string[]>([]);
+  const library = view?.libraryId;
   const [answer, setAnswer] = useState<{
-    view: View;
-    ids: string[];
+    library: string;
+    account: string;
     map: Record<string, string | null>;
     error?: string;
   }>();
+  const requested = useRef(ids);
+  const pump = useRef<(() => void) | undefined>(undefined);
   useLayoutEffect(() => {
     const scope = feed ?? findBookmarksPageContainer();
     if (!scope) {
@@ -47,7 +52,14 @@ export function useMountedAssignments(
           : next,
       );
     }
-    const observer = new MutationObserver(scan);
+    let frame = 0;
+    const observer = new MutationObserver(records => {
+      if (frame || !records.some(relevantRowMutation)) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        scan();
+      });
+    });
     observer.observe(scope, {
       subtree: true,
       childList: true,
@@ -55,46 +67,84 @@ export function useMountedAssignments(
       attributeFilter: ["href", "role", "data-testid", "hidden", "aria-hidden"],
     });
     scan();
-    return () => observer.disconnect();
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [feed]);
+  useLayoutEffect(() => {
+    requested.current = ids;
+    pump.current?.();
+  }, [ids]);
   useEffect(() => {
-    if (!view) return;
+    pump.current?.();
+  }, [revision]);
+  useEffect(() => {
+    if (!library) return;
+    const libraryId = library;
     let live = true;
+    let busy = false;
+    let generation = 0;
+    const known = new Map<string, string | null>();
     async function load() {
-      const map: Record<string, string | null> = Object.fromEntries(
-        ids.map((id) => [id, null]),
-      );
-      for (let i = 0; i < ids.length; i += 128) {
-        Object.assign(
-          map,
-          await call(account, {
-            type: "ASSIGNMENTS",
-            libraryId: view!.libraryId,
-            postIds: ids.slice(i, i + 128),
-          }),
-        );
+      if (busy) return;
+      busy = true;
+      try {
+        while (live) {
+          const missing = requested.current.filter(id => !known.has(id)).slice(0, 128);
+          if (!missing.length) break;
+          const ticket = generation;
+          const records = await call(account, {
+            type: "ASSIGNMENTS", libraryId, postIds: missing,
+          });
+          if (!live) return;
+          if (ticket !== generation) continue;
+          for (const id of missing) known.set(id, records[id] ?? null);
+        }
         if (!live) return;
-      }
-      if (live) setAnswer({ view: view!, ids, map });
-    }
-    load().catch(() => {
-      if (live)
-        setAnswer({
-          view,
-          ids,
-          map: empty,
+        const mounted = new Set(requested.current);
+        for (const id of known.keys()) {
+          if (known.size <= Math.max(512, mounted.size)) break;
+          if (!mounted.has(id)) known.delete(id);
+        }
+        const map = Object.fromEntries(requested.current.map(id => [id, known.get(id)!]));
+        setAnswer({ library: libraryId, account, map });
+      } catch {
+        if (live) setAnswer({
+          library: libraryId, account, map: Object.fromEntries(known),
           error: "Could not load assignments for mounted posts.",
         });
-    });
+      } finally {
+        busy = false;
+      }
+    }
+    const changed = (changes: Record<string, {newValue?: unknown}>, area: string) => {
+      const event = changes["library.changed." + library];
+      if (area !== "local" || !event) return;
+      const signal = event.newValue;
+      if (signal && typeof signal === "object") {
+        if ("postId" in signal && typeof signal.postId === "string") {
+          known.delete(signal.postId);
+        } else if ("categoryId" in signal && typeof signal.categoryId === "string") {
+          for (const [id, category] of known)
+            if (category === signal.categoryId) known.delete(id);
+        } else return;
+      } else {
+        // Older extension tabs broadcast only a revision token.
+        known.clear();
+      }
+      generation++;
+      void load();
+    };
+    browser.storage.onChanged.addListener(changed);
+    pump.current = () => { void load(); };
+    pump.current();
     return () => {
       live = false;
+      pump.current = undefined;
+      browser.storage.onChanged.removeListener(changed);
     };
-  }, [account, view, ids]);
-  const current =
-    answer && answer.view === view && answer.ids === ids ? answer : undefined;
-  return {
-    map: current?.map ?? empty,
-    ready: !!current && !current.error,
-    error: current?.error,
-  };
+  }, [library, account]);
+  const current = answer?.library === library && answer?.account === account ? answer : undefined;
+  return { map: current?.map ?? empty, ready: !!current, error: current?.error };
 }

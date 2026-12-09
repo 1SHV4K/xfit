@@ -21,8 +21,8 @@ export function useBookmarkRenderer(
 ) {
   const [visible, setVisible] = useState<string[]>([]);
   const transition = useMemo(
-    () => ({ feed, selected, rows, validateNative, rowsOnly }),
-    [feed, selected, rows, validateNative, rowsOnly],
+    () => ({ feed, selected, validateNative, rowsOnly }),
+    [feed, selected, validateNative, rowsOnly],
   );
   const [failure, setFailure] = useState<typeof transition>();
   const previousHidden = useRef(false);
@@ -36,6 +36,7 @@ export function useBookmarkRenderer(
   const fixtureNative =
     import.meta.env.MODE === "fixture" &&
     !!feed?.hasAttribute("data-fixture-native");
+  const watcher = useRef<ReturnType<typeof watchNativeCategory> | undefined>(undefined);
   useLayoutEffect(() => {
     if (!feed || selected === "all") return;
     if (validateNative) {
@@ -60,11 +61,16 @@ export function useBookmarkRenderer(
           setFailure(transition);
         },
       );
+      watcher.current = release;
       return () => {
-        previousHidden.current = release();
+        watcher.current = undefined;
+        previousHidden.current = release.dispose();
       };
     }
-    if (fixtureNative) {
+  }, [transition]);
+  useLayoutEffect(() => { watcher.current?.update(rows, total); }, [rows, total, transition]);
+  useLayoutEffect(() => {
+    if (feed && selected !== "all" && !validateNative && fixtureNative) {
       return filterFixtureFeed(
         feed,
         new Set(rows.map((row) => row.postId)),

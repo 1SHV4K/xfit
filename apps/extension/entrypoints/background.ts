@@ -74,7 +74,13 @@ export default defineBackground(() => {
       if (mutates(q.type)) {
         // Invalidation only. Readers reload committed data from IndexedDB.
         await browser.storage.local
-          .set({ ["library.changed." + libraryId]: crypto.randomUUID() })
+          .set({
+            ["library.changed." + libraryId]: {
+              nonce: crypto.randomUUID(),
+              postId: "postId" in q ? q.postId : data && typeof data === "object" && "postId" in data ? data.postId : undefined,
+              categoryId: q.type === "DELETE_CATEGORY" ? q.categoryId : undefined,
+            },
+          })
           .catch(() => {
             console.warn("Library notification unavailable");
           });

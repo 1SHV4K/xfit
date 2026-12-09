@@ -263,8 +263,9 @@ function LibraryPage({
         (libraryId
           ? Object.hasOwn(changes, "library.changed." + libraryId)
           : Object.keys(changes).some((k) => k.startsWith("library.changed.")))
-      )
+      ) {
         void load();
+      }
     };
     browser.storage.onChanged.addListener(changed);
     window.addEventListener("focus", load);
@@ -284,7 +285,7 @@ function LibraryPage({
     )
       chooseCategory("all");
   }, [selected, view]);
-  const mounted = useMountedAssignments(account, view?.data, feed);
+  const mounted = useMountedAssignments(account, view?.data, feed, revision);
   const categoryId = selected === "all" ? "ai" : (selected ?? UNCATEGORIZED_ID);
   const matches = useMemo(
     () =>
@@ -433,7 +434,7 @@ function LibraryPage({
             />
           )}
 
-        {feed && libraryReady && (selected === "all" || renderer.native) && (
+        {feed && libraryReady && (selected === "all" || mounted.ready) && (
           <NativeCategorizeButton
             key={view.data.libraryId}
             view={view.data}
@@ -446,7 +447,7 @@ function LibraryPage({
             }}
           />
         )}
-        {feed && (selected === "all" || renderer.native) && (
+        {feed && (selected === "all" || mounted.ready) && (
           <button aria-pressed={picking} onClick={() => setPicking(!picking)}>
             {picking
               ? "Click the primary post timestamp (or cancel here)"

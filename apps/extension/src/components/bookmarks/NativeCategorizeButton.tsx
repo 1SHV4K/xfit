@@ -1,3 +1,4 @@
+import { relevantRowMutation } from "../../rendering/native-row-discovery";
 import { useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { primaryPermalink } from "../../rendering/native-post-identity";
@@ -195,7 +196,7 @@ export function NativeCategorizeButton({
           scan();
         });
     }
-    const observer = new MutationObserver(schedule);
+    const observer = new MutationObserver(records => { if (records.some(relevantRowMutation)) schedule(); });
     observer.observe(feed, {
       subtree: true,
       childList: true,

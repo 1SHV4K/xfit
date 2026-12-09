@@ -39,10 +39,13 @@ try {
         title: "Reference " + n,
         localOnly: true,
       });
+    const small = await send({type: "CREATE_CATEGORY", name: "Three"});
+    for (const id of [91, 92]) await send({type: "SAVE", url: "https://x.com/example/status/" + id, categoryId: small.id, localOnly: true});
     await send({
       type: "SAVE",
       url: "https://x.com/example/status/90",
       title: "Outside",
+      categoryId: small.id,
       localOnly: true,
     });
   });
@@ -69,6 +72,29 @@ try {
   const host = page.locator("x-bookmark-library"),
     button = (name) => host.getByRole("button", { name, exact: true });
   await button("Confirm local library").click();
+  await button("Three (3)").click();
+  await host.getByText("1 of 3 saved posts are currently loaded by X.").waitFor();
+  const idle = await page.evaluateHandle(() => {
+    const host = document.querySelector("x-bookmark-library").shadowRoot;
+    const p = [...host.querySelectorAll("p")].find(p => p.textContent.includes("1 of 3"));
+    const video = document.querySelectorAll("#bookmarks article video")[1];
+    const sample = {changes: 0, resets: 0, disconnected: false};
+    const observer = new MutationObserver(() => {
+      if (!p.isConnected || !p.textContent.includes("1 of 3")) sample.resets++;
+      if (!video.isConnected || !video.checkVisibility()) sample.disconnected = true;
+      sample.changes++;
+    });
+    observer.observe(host, {subtree:true, childList:true, characterData:true});
+    return {sample, observer};
+  });
+  await page.waitForTimeout(15000);
+  await page.locator("#bookmarks article").first().evaluate((el, html) =>
+    el.insertAdjacentHTML("afterend", html), article(999));
+  await page.waitForFunction(() => !document.querySelector('a[href="/example/status/999"]').checkVisibility());
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  assert.deepEqual(await idle.evaluate(({sample, observer}) => {
+    observer.disconnect(); return [sample.resets, sample.disconnected];
+  }), [0,false]);
   await button("Research (35)").click();
   await host
     .getByText("1 of 35 saved posts are currently loaded by X.")
@@ -79,6 +105,31 @@ try {
     .locator("video")
     .elementHandle();
   assert.ok(await video.evaluate((el) => el.checkVisibility()));
+  const session = await context.newCDPSession(page);
+  await session.send("Performance.enable");
+  const metrics = async () => Object.fromEntries(
+    (await session.send("Performance.getMetrics")).metrics.map(m => [m.name, m.value])
+  );
+  await worker.evaluate(() => {
+    self.lookupSizes = [];
+    chrome.runtime.onMessage.addListener(msg => {
+      if (msg.operation?.type === "ASSIGNMENTS") self.lookupSizes.push(msg.operation.postIds.length);
+    });
+  });
+  const before = await metrics();
+  for (let batch = 0; batch < 6; batch++) {
+    const markup = Array.from({length: 5}, (_, i) => article(100 + 5 * batch + i)).join("");
+    await page.locator("#bookmarks article").first().evaluate((el, html) =>
+      el.insertAdjacentHTML("afterend", html), markup);
+    await page.waitForFunction(n => !document.querySelector('a[href="/example/status/' + n + '"]').checkVisibility(), 104 + batch * 5);
+  }
+  await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
+  const after = await metrics();
+  const sizes = await worker.evaluate(() => self.lookupSizes);
+  console.log("Six five-row batches", {sizes, layouts: after.LayoutCount - before.LayoutCount,
+    styleRecalculations: after.RecalcStyleCount - before.RecalcStyleCount});
+  assert.deepEqual(sizes, Array(6).fill(5));
+  assert.ok(await video.evaluate(el => el.isConnected && el.checkVisibility()));
   await button("View all 35 saved references").click();
   await host.getByText("Reference 35", { exact: true }).waitFor();
   await button("Load more references").click();

@@ -1,9 +1,9 @@
 import type { PostIdentity } from "./native-row-discovery";
 import { findBookmarksPageContainer } from "../integration/x/page-adapter";
 import { detectPageContext } from "../integration/x/history-adapter";
-import { discoverRows, rowBoundary } from "./native-row-discovery";
+import { discoverRows, relevantRowMutation, rowBoundary } from "./native-row-discovery";
 
-import { virtualCell, VirtualPresentation } from "./native-virtual-layout";
+import { virtualCell, RowPresentation } from "./native-virtual-layout";
 
 export type FeedMode =
   "all-native" | "native-category" | "preview-category" | "unavailable";
@@ -11,10 +11,11 @@ export function inspectNative(
   feed: HTMLElement | null,
   assigned: PostIdentity[],
   total = assigned.length,
+  presentation?: RowPresentation,
 ) {
   const column = findBookmarksPageContainer();
   const context = detectPageContext(new URL(location.href), column).context;
-  const rows = discoverRows(column, assigned);
+  const rows = discoverRows(feed ?? column, assigned);
   const rejected: Record<string, number> = {};
   const count = (reason: string) => {
     rejected[reason] = (rejected[reason] ?? 0) + 1;
@@ -37,7 +38,6 @@ export function inspectNative(
           el.matches("article,button,input,a[href],img,video")),
     );
   const virtual = commonList && !extraContent;
-  const keepCells: HTMLElement[] = [];
   let accepted = 0,
     matchingVideos = 0;
   for (const [index, row] of rows.entries()) {
@@ -63,7 +63,6 @@ export function inspectNative(
     if (first && row.match) {
       matched.add(row.match);
       matchingVideos += row.videos;
-      if (cell) keepCells.push(cell.cell);
     } else if (boundary.node) hide.add(boundary.node);
   }
   let hiddenAncestor = false;
@@ -85,6 +84,7 @@ export function inspectNative(
             : rows.some(
                   (r) =>
                     r.match &&
+                    !presentation?.hides(r.article) &&
                     !r.article.checkVisibility({
                       visibilityProperty: true,
                       opacityProperty: true,
@@ -131,8 +131,6 @@ export function inspectNative(
     hide,
     matched,
     rows,
-    list: virtual ? list : null,
-    keepCells,
   };
 }
 export type NativeSummary = ReturnType<typeof inspectNative>["summary"];
@@ -149,16 +147,16 @@ export function watchNativeCategory(
   onFailure: () => void,
 ) {
   let hiddenCount = 0;
-  const presentation = new VirtualPresentation();
+  const presentation = new RowPresentation();
   let last = "";
   let beforeFiltering:
     { feedVisible: boolean; visibleArticles: number } | undefined;
   function sync() {
-    presentation.measure();
-    const { summary, hide, matched, rows, list, keepCells } = inspectNative(
+    const { summary, hide, matched, rows } = inspectNative(
       feed,
       assigned,
       total,
+      presentation,
     );
     beforeFiltering ??= {
       feedVisible: summary.feedVisible,
@@ -167,11 +165,7 @@ export function watchNativeCategory(
     if (summary.reason) {
       hide.clear();
     }
-    presentation.apply(
-      summary.reason ? null : list,
-      summary.reason ? [] : keepCells,
-      hide,
-    );
+    presentation.apply(hide);
     hiddenCount = hide.size;
     summary.ownedHiddenNodes = hiddenCount;
     summary.visibleArticles = rows.filter((r) =>
@@ -194,21 +188,27 @@ export function watchNativeCategory(
       onFailure();
     }
   }
+  let frame = 0;
+  function affectsPresentation(record: MutationRecord) {
+    if (!relevantRowMutation(record)) return false;
+    const key = record.attributeName;
+    if (!key || !(record.target instanceof Element)) return true;
+    if (record.oldValue === record.target.getAttribute(key)) return false;
+    if (key === "style" || key === "class")
+      return !record.target.parentElement?.closest("article");
+    return true;
+  }
   const observer = new MutationObserver((records) => {
-    if (
-      records.some(
-        (record) =>
-          record.type !== "attributes" ||
-          !["class", "style"].includes(record.attributeName ?? "") ||
-          !(record.target instanceof Element) ||
-          !record.target.parentElement?.closest("article"),
-      )
-    )
+    if (frame || !records.some(affectsPresentation)) return;
+    frame = requestAnimationFrame(() => {
+      frame = 0;
       reconcile();
+    });
   });
   observer.observe(feed, {
     childList: true,
     subtree: true,
+    attributeOldValue: true,
     attributeFilter: [
       "href",
       "class",
@@ -220,9 +220,22 @@ export function watchNativeCategory(
     ],
   });
   reconcile();
-  return () => {
-    observer.disconnect();
-    presentation.clear();
-    return hiddenCount > 0;
+  return {
+    update(next: PostIdentity[], nextTotal: number) {
+      if (
+        total === nextTotal &&
+        assigned.length === next.length &&
+        assigned.every((row, index) => row.postId === next[index]?.postId)
+      ) return;
+      assigned = next;
+      total = nextTotal;
+      reconcile();
+    },
+    dispose() {
+      cancelAnimationFrame(frame);
+      observer.disconnect();
+      presentation.clear();
+      return hiddenCount > 0;
+    },
   };
 }

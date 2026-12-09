@@ -211,6 +211,7 @@ try {
   assert.equal(report.matchingVideos, 1);
   assert.equal(report.stringReferenceIds, 1);
   assert.equal(report.activeRenderer, "native-category");
+  assert.equal(report.ownedHiddenNodes, 2);
   assert.equal(await host.locator("li").count(), 0);
   assert.ok(
     await virtual.evaluate(
@@ -220,12 +221,9 @@ try {
         cells[1].checkVisibility() &&
         !cells[0].checkVisibility() &&
         !cells[2].checkVisibility() &&
-        list.offsetHeight > 0 &&
-        list.offsetHeight < 2193 &&
-        Math.abs(
-          cells[1].getBoundingClientRect().top -
-            list.getBoundingClientRect().top,
-        ) < 1,
+        list.offsetHeight === 2193 &&
+        getComputedStyle(cells[1]).position === "absolute" &&
+        getComputedStyle(cells[1]).transform.endsWith("600)"),
     ),
   );
   await virtual.evaluate(
@@ -261,7 +259,7 @@ try {
     "PASS reported virtual geometry, pre-filter discovery, original player, restored site offsets and discovery without isolation",
   );
   console.log(
-    "PASS primary timestamp, quote exclusion, same media nodes, reuse, partial references, preview switching, virtual layout rejection, replacement and restoration",
+    "PASS primary timestamp, quote exclusion, same media nodes, reuse, partial references, preview switching, virtual layout filtering, replacement and restoration",
   );
 } finally {
   await ctx.close();

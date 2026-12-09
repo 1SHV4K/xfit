@@ -58,3 +58,13 @@ export function rowBoundary(article: HTMLElement, feed: HTMLElement | null) {
   }
   return { reason: null, node };
 }
+
+// Changes inside the shadow roots cannot affect the primary permalink. Adding
+// a control host to an article must not schedule another identity scan.
+export function relevantRowMutation(record: MutationRecord) {
+  const target = record.target;
+  if (!(target instanceof Element) || target.closest("x-bookmark-action,x-bookmark-library")) return false;
+  if (record.type === "attributes") return true;
+  return [...record.addedNodes, ...record.removedNodes].some(node =>
+    node instanceof Element && !node.matches("x-bookmark-action,x-bookmark-library"));
+}
