@@ -6,6 +6,7 @@ import { primaryPermalink } from "../rendering/native-post-identity";
 import {
   ALL_BOOKMARKS_VIEW,
   UNCATEGORIZED_ID,
+  type Bookmark,
   type View,
   type Operation,
 } from "@xbm/shared";
@@ -21,6 +22,7 @@ import { useMountedAssignments } from "../rendering/use-mounted-assignments";
 import { discoverRows } from "../rendering/native-row-discovery";
 import { CategoryPicker } from "./popup/CategoryPicker";
 import { observeFixtureSave } from "../integration/x/bookmark-button-adapter";
+import { isDiagEnabled, recordDiag } from "../rendering/phase5-diagnostics";
 
 import { extractPostId, normalizePostUrl } from "../utils/post-url";
 
@@ -171,6 +173,7 @@ function LibraryPage({
       "phase0.nativeValidation",
       "integration.diagnostics",
       "integration.disableNative",
+      "phase5.diag",
     ];
     let version = 0;
     const readPreferences = async () => {
@@ -178,12 +181,16 @@ function LibraryPage({
       try {
         const value = await browser.storage.local.get(keys);
         if (!live || ticket !== version) return;
+        const p5 = value["phase5.diag"];
+        const p5Enabled = !!(p5 && typeof p5 === "object" && (p5 as { enabled?: boolean }).enabled);
         setNativeEnabled(
           historyPage &&
             value["phase0.nativeValidation"] !== false &&
             value["integration.disableNative"] !== true,
         );
-        setDiagnosticsUnlocked(value["integration.diagnostics"] === true);
+        setDiagnosticsUnlocked(
+          value["integration.diagnostics"] === true || p5Enabled,
+        );
       } catch {
         if (live && ticket === version) setNativeEnabled(false);
       }
@@ -242,7 +249,11 @@ function LibraryPage({
         knownCategories = data.categories;
         libraryId = data.libraryId;
         setNeedsConfirmation(false);
-        setView({ data });
+        setView((old) =>
+          old && JSON.stringify(old.data) === JSON.stringify(data)
+            ? old
+            : { data },
+        );
       } catch (e) {
         if (live && ticket === seq) {
           setView(undefined);
@@ -296,26 +307,46 @@ function LibraryPage({
   );
   const total = view?.data.counts.byCategory[categoryId] ?? 0;
   const savedMode = preview || !nativeEnabled;
-  function locate(postId: string) {
-    const find = () => discoverRows(feed, []).find((r) => r.id === postId);
-    if (!find()) {
-      setError("This post is not currently mounted by X.");
-      return;
-    }
-    chooseCategory("all");
-    requestAnimationFrame(() => {
-      const row = find();
-      const link = row && primaryPermalink(row.article)?.link;
-      if (link) {
-        link.focus({ preventScroll: true });
-        link.scrollIntoView({ block: "center" });
-      } else setError("This post is no longer mounted by X.");
-    });
-  }
+  const libraryId = view?.data.libraryId;
+  const locate = useCallback(
+    (postId: string) => {
+      const find = () => discoverRows(feed, []).find((r) => r.id === postId);
+      if (!find()) {
+        setError("This post is not currently mounted by X.");
+        return;
+      }
+      chooseCategory("all");
+      requestAnimationFrame(() => {
+        const row = find();
+        const link = row && primaryPermalink(row.article)?.link;
+        if (link) {
+          link.focus({ preventScroll: true });
+          link.scrollIntoView({ block: "center" });
+        } else setError("This post is no longer mounted by X.");
+      });
+    },
+    [feed],
+  );
   const categoryName = (id: string | null) =>
     view?.data.categories.find((c) => c.id === id)?.name ?? "Uncategorized";
-  const request = (op: Operation) =>
-    call(account, { ...op, libraryId: view!.data.libraryId });
+  const request = useCallback(
+    (op: Operation) =>
+      call(account, { ...op, libraryId: libraryId! }),
+    [account, libraryId],
+  );
+  const removeSaved = useCallback(
+    (postId: string) => {
+      request({ type: "REMOVE", postId })
+        .then(() => setError(""))
+        .catch((e) => setError(String(e)));
+    },
+    [request],
+  );
+  const moveSaved = useCallback(
+    (row: Pick<Bookmark, "originalUrl">, anchor: HTMLButtonElement) =>
+      setPicker({ url: row.originalUrl, anchor }),
+    [],
+  );
   const renderer = useBookmarkRenderer(
     feed,
     rowsOnly,
@@ -325,6 +356,11 @@ function LibraryPage({
     matches,
     nativeEnabled === true && !preview,
     total,
+    selected === "all" ? "all" : categoryName(selected),
+  );
+  const omitIds = useMemo(
+    () => (renderer.native ? renderer.rendered : []),
+    [renderer.native, renderer.rendered],
   );
   useEffect(() => {
     if (!picking || !feed) return;
@@ -347,6 +383,16 @@ function LibraryPage({
     return () => feed.removeEventListener("click", choose, true);
   }, [picking, feed, selected]);
   function chooseCategory(id: string | null) {
+    if (isDiagEnabled()) {
+      const targetKey = id === "all" ? "ai" : (id ?? UNCATEGORIZED_ID);
+      recordDiag("category:select", {
+        category: id === "all" ? "all" : categoryName(id),
+        savedCount:
+          id === "all"
+            ? (view?.data.counts.total ?? 0)
+            : (view?.data.counts.byCategory[targetKey] ?? 0),
+      });
+    }
     setPreview(false);
     interacted.current = true;
     remember(id);
@@ -455,7 +501,18 @@ function LibraryPage({
           </button>
         )}
         {(nativeEnabled || !feed) && selected !== "all" && (
-          <button onClick={() => setPreview(!preview)}>
+          <button
+            onClick={() => {
+              const next = !preview;
+              if (isDiagEnabled()) {
+                recordDiag("preview:toggle", {
+                  to: next ? "saved-references" : "native-posts",
+                  category: categoryName(selected),
+                });
+              }
+              setPreview(next);
+            }}
+          >
             {preview ? "Native posts" : "Saved references"}
           </button>
         )}
@@ -640,18 +697,12 @@ function LibraryPage({
               <SavedReferences
                 key={selected ?? "uncategorized"}
                 account={account}
-                view={view.data}
+                libraryId={view.data.libraryId}
                 categoryId={categoryId}
                 locate={locate}
-                omit={renderer.native ? renderer.rendered : []}
-                remove={(postId) => {
-                  request({ type: "REMOVE", postId })
-                    .then(() => setError(""))
-                    .catch((e) => setError(String(e)));
-                }}
-                move={(row, anchor) =>
-                  setPicker({ url: row.originalUrl, anchor })
-                }
+                omit={omitIds}
+                remove={removeSaved}
+                move={moveSaved}
               />
             )}
           </>

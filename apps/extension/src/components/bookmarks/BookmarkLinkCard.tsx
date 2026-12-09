@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { memo, useLayoutEffect, useRef } from "react";
 import type { EmbedResult } from "../../rendering/embedded-post-renderer";
 import { BookmarkPreview } from "./BookmarkPreview";
 import type { ExperimentalBookmark } from "../../types/bookmark";
@@ -8,7 +8,7 @@ export type MoveBookmark = (
   row: ExperimentalBookmark,
   anchor: HTMLButtonElement,
 ) => void;
-export function BookmarkLinkCard({
+export const BookmarkLinkCard = memo(function BookmarkLinkCard({
   row,
   result,
   move,
@@ -60,4 +60,4 @@ export function BookmarkLinkCard({
       </button>
     </li>
   );
-}
+});

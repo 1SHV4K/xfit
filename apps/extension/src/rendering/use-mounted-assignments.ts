@@ -5,6 +5,7 @@ import { discoverRows, relevantRowMutation } from "./native-row-discovery";
 import { call } from "../storage/client";
 import { extractPostId } from "../utils/post-url";
 import { findBookmarksPageContainer } from "../integration/x/page-adapter";
+import { diagIsolationMode, isDiagEnabled, recordDiag } from "./phase5-diagnostics";
 
 const empty: Record<string, string | null> = {};
 // Mounted identity and local assignment have independent lifetimes. Changes to
@@ -109,11 +110,27 @@ export function useMountedAssignments(
         }
         const map = Object.fromEntries(requested.current.map(id => [id, known.get(id)!]));
         setAnswer({ library: libraryId, account, map });
+        if (isDiagEnabled()) {
+          recordDiag("assignments:ready", {
+            ready: true,
+            mountedIds: requested.current.length,
+            assignedCount: Object.values(map).filter(Boolean).length,
+          });
+        }
       } catch {
-        if (live) setAnswer({
-          library: libraryId, account, map: Object.fromEntries(known),
-          error: "Could not load assignments for mounted posts.",
-        });
+        if (live) {
+          setAnswer({
+            library: libraryId, account, map: Object.fromEntries(known),
+            error: "Could not load assignments for mounted posts.",
+          });
+          if (isDiagEnabled()) {
+            recordDiag("assignments:ready", {
+              ready: true,
+              mountedIds: requested.current.length,
+              error: true,
+            });
+          }
+        }
       } finally {
         busy = false;
       }
@@ -146,5 +163,8 @@ export function useMountedAssignments(
     };
   }, [library, account]);
   const current = answer?.library === library && answer?.account === account ? answer : undefined;
+  if (diagIsolationMode() === "A") {
+    return { map: empty, ready: true, error: undefined };
+  }
   return { map: current?.map ?? empty, ready: !!current, error: current?.error };
 }

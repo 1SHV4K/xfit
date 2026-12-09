@@ -47,3 +47,29 @@ it("limits concurrent loads, isolates failures and cancels stale work", async ()
   expect(tasks).toHaveLength(6);
   expect(notify).not.toHaveBeenCalledWith("5", "stale");
 });
+
+it("appends incremental batches without duplicating existing rows", async () => {
+  const seen: string[] = [];
+  const notify = vi.fn();
+  const q = categoryQueue<string>(
+    rows.slice(0, 5),
+    async (row) => {
+      seen.push(row.postId);
+      return "ok";
+    },
+    notify,
+    2,
+  );
+  const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
+  q.reveal(5);
+  await tick();
+  await tick();
+  await tick();
+  expect(seen).toEqual(["1", "2", "3", "4", "5"]);
+  q.append(rows.slice(3, 7));
+  q.reveal(7);
+  await tick();
+  await tick();
+  expect(seen).toEqual(["1", "2", "3", "4", "5", "6", "7"]);
+  q.dispose();
+});

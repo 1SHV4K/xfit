@@ -1,4 +1,5 @@
 import { diagnostic } from "../../src/integration/x/diagnostics";
+import { initPhase5Diagnostics } from "../../src/rendering/phase5-diagnostics";
 import { applyShadowStyles } from "../../src/integration/x/theme-adapter";
 import { flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
@@ -11,6 +12,7 @@ import css from "./style.css?inline";
 export default defineContentScript({
   matches: ["https://x.com/*"],
   main(ctx) {
+    initPhase5Diagnostics();
     diagnostic("Content script initialized");
     observeRoute(ctx, (url) =>
       trackPage(url, (host, initialCategory, remember) => {

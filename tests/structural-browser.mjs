@@ -105,8 +105,8 @@ export async function checkPreviewQueue(page) {
   await host.locator("[data-preview=rendered]").first().waitFor();
   await host.getByText("X Publish denied access to this preview.").waitFor();
   await host.getByText("X Publish has no preview for this post.").waitFor();
-  assert.equal(await host.locator("li").count(), 4);
-  assert.equal(count, 4);
+  assert.equal(await host.locator("li").count(), 5);
+  assert.equal(count, 5);
   await host
     .getByRole("button", { name: "Show more posts" })
     .scrollIntoViewIfNeeded();

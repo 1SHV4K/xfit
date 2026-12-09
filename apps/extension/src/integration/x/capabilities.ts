@@ -14,6 +14,7 @@ export function nativeCapabilities(scan?: NativeSummary) {
     !!scan?.feedConnected &&
     nativeRowsSupported &&
     nativeIdentitySupported &&
+    (!scan.matchingRows || scan.presentedRows === scan.matchingRows) &&
     !scan.reason;
   return {
     pageRecognized,

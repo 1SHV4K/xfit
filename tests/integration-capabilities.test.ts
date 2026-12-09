@@ -7,7 +7,9 @@ const scan: NativeSummary = {
   feedConnected: true, feedVisible: true, candidateArticles: 3, acceptedRows: 3,
   visibleArticles: 1, ownedHiddenNodes: 2, rejectedRows: 0, rejectionCounts: {},
   identityReasons: {}, resolvedPrimaryIds: 3, unresolvedPrimaryIds: 0,
-  savedReferences: 2, matchingRows: 1, missingReferences: 1, stringReferenceIds: 2,
+  savedReferences: 2, matchingRows: 1, presentedRows: 1, viewportMatches: 1,
+  leadingGapPx: 0, overlappingRows: 0, coveredRows: 0,
+  missingReferences: 1, stringReferenceIds: 2,
   matchingVideos: 1, videos: 3, virtualLayout: true,
 };
 it("keeps mounted media available when some historical references are absent", () => {
@@ -17,6 +19,7 @@ it("keeps mounted media available when some historical references are absent", (
 it.each<Partial<NativeSummary>>([
   {context: "history-likes"}, {context: "unknown"}, {feedConnected: false},
   {acceptedRows: 2}, {unresolvedPrimaryIds: 1}, {reason: "ambiguous boundary"},
+  {presentedRows: 0},
 ])("declines exclusive filtering when current page evidence changes (%j)", patch => {
   expect(nativeCapabilities({ ...scan, ...patch }).exclusiveFeedSupported).toBe(false);
 });

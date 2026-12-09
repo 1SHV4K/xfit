@@ -90,7 +90,7 @@ try {
   await page.waitForTimeout(15000);
   await page.locator("#bookmarks article").first().evaluate((el, html) =>
     el.insertAdjacentHTML("afterend", html), article(999));
-  await page.waitForFunction(() => getComputedStyle(document.querySelector('a[href="/example/status/999"]').closest('article')).visibility === 'hidden');
+  await page.waitForFunction(() => !document.querySelector('a[href="/example/status/999"]').closest('article').checkVisibility({ visibilityProperty: true, opacityProperty: true }));
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   assert.deepEqual(await idle.evaluate(({sample, observer}) => {
     observer.disconnect(); return [sample.resets, sample.disconnected];
@@ -123,7 +123,7 @@ try {
       el.insertAdjacentHTML("afterend", html), markup);
     await page.waitForFunction(n => {
       const link = document.querySelector('a[href="/example/status/' + n + '"]');
-      return !!link && getComputedStyle(link.closest('article')).visibility === 'hidden';
+      return !!link && !link.closest('article').checkVisibility({ visibilityProperty: true, opacityProperty: true });
     }, 104 + batch * 5);
   }
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
@@ -135,10 +135,15 @@ try {
   assert.ok(await video.evaluate(el => el.isConnected && el.checkVisibility()));
   await button("View all 35 saved references").click();
   await host.getByText("Reference 35", { exact: true }).waitFor();
-  await button("Load more references").click();
-  await host.getByText("End of local results").waitFor();
-  while (await button("Show more posts").count())
+  assert.equal(await host.locator("li").count(), 5);
+  await host.locator("li").nth(3).scrollIntoViewIfNeeded();
+  await host.locator("li").nth(9).waitFor();
+  assert.equal(await host.locator("li").count(), 10);
+  while (await button("Show more posts").count()) {
     await button("Show more posts").click();
+    await page.waitForTimeout(20);
+  }
+  await host.getByText("End of local results").waitFor();
   assert.equal(await host.locator("li").count(), 35);
   const search = host.getByRole("searchbox");
   await search.fill("absent");

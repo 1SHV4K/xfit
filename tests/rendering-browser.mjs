@@ -64,6 +64,7 @@ export async function checkRendering(context, page, mode) {
     await host.getByText("1 of 4 local references", { exact: false }).waitFor();
   } else {
     await panel.waitFor({ state: "hidden" });
+    await host.locator("li").nth(3).waitFor();
     assert.equal(await host.locator("li").count(), 4);
   }
   await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
