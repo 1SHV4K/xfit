@@ -36,7 +36,9 @@ export class RowPresentation {
   private readonly sheet = new CSSStyleSheet();
   private marked = new Set<HTMLElement>();
   constructor() {
-    this.sheet.replaceSync(`[${this.attribute}] {display:none!important}`);
+    this.sheet.replaceSync(
+      `[${this.attribute}] {visibility:hidden!important;pointer-events:none!important}`,
+    );
   }
   hides(article: HTMLElement) {
     return !!article.closest(`[${this.attribute}]`);

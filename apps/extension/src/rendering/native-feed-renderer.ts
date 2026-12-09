@@ -57,11 +57,16 @@ export function filterFixtureFeed(
 export function hideElement(el: HTMLElement) {
   const display = el.style.getPropertyValue("display");
   const priority = el.style.getPropertyPriority("display");
+  const ownedAttribute = "data-xbm-owned-display";
+  el.setAttribute(ownedAttribute, "");
   el.style.setProperty("display", "none", "important");
   return () => {
+    const currentDisplay = el.style.getPropertyValue("display");
+    const currentPriority = el.style.getPropertyPriority("display");
+    el.removeAttribute(ownedAttribute);
     if (
-      el.style.display === "none" &&
-      el.style.getPropertyPriority("display") === "important"
+      currentDisplay === "none" &&
+      currentPriority === "important"
     )
       el.style.setProperty("display", display, priority);
   };

@@ -74,8 +74,9 @@ try {
   await host.getByRole("button", { name: "AI (1)" }).click();
   await page.locator("#bookmarks article:visible").first().waitFor();
   await host.locator('[data-feed-mode="native-category"]').waitFor();
-  assert.ok(
-    (await page.locator("#bookmarks").boundingBox()).height < fullHeight,
+  assert.equal(
+    (await page.locator("#bookmarks").boundingBox()).height,
+    fullHeight,
   );
   assert.equal(await host.locator("li").count(), 0);
   assert.ok(
@@ -84,8 +85,8 @@ try {
         match.isConnected &&
         match.querySelector("video") === video &&
         match.querySelector("img") === image &&
-        match.checkVisibility() &&
-        !other.checkVisibility(),
+        match.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !other.checkVisibility({ visibilityProperty: true, opacityProperty: true }),
     ),
   );
   await refs.evaluate(({ link }) => (link.href = "/example/status/993"));
@@ -118,7 +119,7 @@ try {
   await host.locator('[data-feed-mode="native-category"]').waitFor();
   await refs.evaluate(({ match }) => match.replaceWith(match.cloneNode(true)));
   await page.waitForFunction(() =>
-    document.querySelector("#bookmarks > article").checkVisibility(),
+    document.querySelector("#bookmarks > article").checkVisibility({ visibilityProperty: true, opacityProperty: true }),
   );
   await host
     .getByRole("button", { name: "All Bookmarks", exact: true })
@@ -215,19 +216,39 @@ try {
   assert.equal(await host.locator("li").count(), 0);
   assert.ok(
     await virtual.evaluate(
-      ({ video, cells, list }) =>
-        video.isConnected &&
-        video === cells[1].querySelector("video") &&
-        cells[1].checkVisibility() &&
-        !cells[0].checkVisibility() &&
-        !cells[2].checkVisibility() &&
-        list.offsetHeight === 2193 &&
-        getComputedStyle(cells[1]).position === "absolute" &&
-        getComputedStyle(cells[1]).transform.endsWith("600)"),
+      ({ video, cells, list }) => {
+        const visible = cells.filter((cell) => cell.checkVisibility({ visibilityProperty: true, opacityProperty: true }));
+        const rectangles = visible.map((cell) => cell.getBoundingClientRect());
+        return (
+          video.isConnected &&
+          video === cells[1].querySelector("video") &&
+          visible.length === 1 &&
+          visible[0] === cells[1] &&
+          !cells[0].checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+          !cells[2].checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+          list.offsetHeight === 2193 &&
+          getComputedStyle(cells[1]).position === "absolute" &&
+          getComputedStyle(cells[1]).transform.endsWith("600)") &&
+          rectangles.length === 1
+        );
+      },
     ),
   );
   await virtual.evaluate(
-    ({ cells }) => (cells[1].style.transform = "translateY(810px)"),
+    async ({ cells }) => {
+      cells[1].style.transform = "translateY(810px)";
+      await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    },
+  );
+  assert.ok(
+    await virtual.evaluate(
+      ({ cells }) =>
+        cells[1].checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !cells[0].checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !cells[2].checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        getComputedStyle(cells[1]).transform.endsWith("810)") &&
+        getComputedStyle(cells[1]).position === "absolute",
+    ),
   );
   await host
     .getByRole("button", { name: "All Bookmarks", exact: true })

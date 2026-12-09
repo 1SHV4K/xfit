@@ -90,7 +90,7 @@ try {
   await page.waitForTimeout(15000);
   await page.locator("#bookmarks article").first().evaluate((el, html) =>
     el.insertAdjacentHTML("afterend", html), article(999));
-  await page.waitForFunction(() => !document.querySelector('a[href="/example/status/999"]').checkVisibility());
+  await page.waitForFunction(() => getComputedStyle(document.querySelector('a[href="/example/status/999"]').closest('article')).visibility === 'hidden');
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   assert.deepEqual(await idle.evaluate(({sample, observer}) => {
     observer.disconnect(); return [sample.resets, sample.disconnected];
@@ -121,7 +121,10 @@ try {
     const markup = Array.from({length: 5}, (_, i) => article(100 + 5 * batch + i)).join("");
     await page.locator("#bookmarks article").first().evaluate((el, html) =>
       el.insertAdjacentHTML("afterend", html), markup);
-    await page.waitForFunction(n => !document.querySelector('a[href="/example/status/' + n + '"]').checkVisibility(), 104 + batch * 5);
+    await page.waitForFunction(n => {
+      const link = document.querySelector('a[href="/example/status/' + n + '"]');
+      return !!link && getComputedStyle(link.closest('article')).visibility === 'hidden';
+    }, 104 + batch * 5);
   }
   await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))));
   const after = await metrics();
