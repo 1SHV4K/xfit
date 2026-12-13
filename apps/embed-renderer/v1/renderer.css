@@ -1,0 +1,13 @@
+html, body {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  overflow: hidden;
+}
+
+main {
+  display: flow-root;
+  width: 100%;
+  max-width: 550px;
+  margin: 0 auto;
+}

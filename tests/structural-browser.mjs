@@ -75,47 +75,46 @@ export async function checkPreviewQueue(page) {
       .click();
   }
   const requested = [];
-  let count = 0;
-  await page.route("https://publish.x.com/oembed?**", async (route) => {
-    const url = new URL(route.request().url()).searchParams.get("url");
-    const id = url.split("/").pop();
-    count++;
-    requested.push(id);
-    const html =
-      '<blockquote class="twitter-tweet"><p lang="en">Fixture post ' +
-      id +
-      "</p> Example author</blockquote>";
-    await route.fulfill({
-      status: id === "994" ? 403 : id === "995" ? 404 : 200,
-      contentType: "application/json",
-      headers: { "Access-Control-Allow-Origin": "https://x.com" },
-      body: JSON.stringify({
-        url,
-        type: "rich",
-        html:
-          id === "993"
-            ? '<iframe src="https://platform.twitter.com/"></iframe>'
-            : id === "992"
-              ? '<iframe src="https://renderer.invalid/"></iframe>'
-              : html,
-      }),
-    });
+  let peak = 0, active = 0;
+  await page.exposeFunction("sampleEvent", (id, start) => {
+    if (start) requested.push(id);
+    active += start ? 1 : -1;
+    peak = Math.max(peak, active);
   });
+  await page.route("https://x-bookmark-renderer.pages.dev/**", route => route.fulfill({
+    contentType: "text/html",
+    body: `<script>
+      addEventListener("message", async ({data, origin}) => {
+        if (origin !== "https://x.com") return;
+        const {postId, requestId} = data;
+        await sampleEvent(postId, true);
+        setTimeout(async () => {
+          await sampleEvent(postId, false);
+          const result = postId === "995" ? {type:"unavailable"} :
+            postId === "994" ? {type:"error"} : {type:"rendered",height:240};
+          parent.postMessage({...result,requestId},origin);
+        }, 180);
+      });
+    </script>`,
+  }));
   await host.getByRole("button", { name: "Programming (7)" }).click();
-  await host.locator("[data-preview=rendered]").first().waitFor();
-  await host.getByText("X Publish denied access to this preview.").waitFor();
-  await host.getByText("X Publish has no preview for this post.").waitFor();
+  await host.locator("li").nth(4).waitFor();
   assert.equal(await host.locator("li").count(), 5);
-  assert.equal(count, 5);
-  await host
-    .getByRole("button", { name: "Show more posts" })
-    .scrollIntoViewIfNeeded();
-  await host.getByText("Fixture post 987").waitFor();
-  assert.equal(await host.locator("li").count(), 7);
-  await host.getByText("Protected post · local reference only.").waitFor();
-  assert.equal(requested.includes("991"), false);
-  assert.equal(await host.locator("[data-preview=unsupported]").count(), 2);
   assert.equal(await host.locator("iframe").count(), 0);
+  await host.getByText(/Privacy · Rich posts/).click();
+  await host.getByRole("checkbox", {name:/I confirm/}).check();
+  await host.locator("[data-preview=rendered]").first().waitFor();
+  const first = await host.locator("iframe").first().elementHandle();
+  await host.locator("li").nth(3).scrollIntoViewIfNeeded();
+  await host.locator("li").nth(6).waitFor();
+  await host.locator("li").nth(6).scrollIntoViewIfNeeded();
+  await host.locator("li").nth(6).locator("[data-preview=rendered]").waitFor();
+  await host.getByText("Preview unavailable").nth(1).waitFor();
+  assert.equal(await host.locator("li").count(), 7);
+  assert.equal(await first.evaluate(el => el.isConnected), true);
+  assert.equal(peak, 2);
+  assert.equal(requested.includes("991"), false);
+  assert.equal(new Set(requested).size, requested.length);
   const protectedCard = host
     .locator("li")
     .filter({ hasText: "Protected post · local reference only." });
@@ -124,9 +123,19 @@ export async function checkPreviewQueue(page) {
     .click();
   await host.getByRole("button", { name: "Programming (6)" }).waitFor();
   assert.equal(await protectedCard.count(), 0);
+  await host.getByRole("button", { name: "All Bookmarks", exact: true }).scrollIntoViewIfNeeded();
+  await host.locator("li").first().locator("[data-preview=rendered]").waitFor();
   await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
+  await host.locator("[data-preview]").first().waitFor({state:"detached"});
   assert.equal(await host.locator("[data-preview]").count(), 0);
+  await host.getByRole("button", {name:"Programming (6)"}).click();
+  await host.getByText("Privacy · Rich posts on").click();
+  await host.locator("iframe").first().waitFor();
+  await host.getByRole("checkbox",{name:/I confirm/}).uncheck();
+  await host.getByText("Privacy · Rich posts off").waitFor();
+  assert.equal(await host.locator("iframe").count(),0);
+  await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
   console.log(
-    "PASS public-markup fixture, individual 403/404, initial batch, scroll admission and cleanup",
+    "PASS isolated frame fixture, consent, concurrency, individual failures, initial batch, scroll admission and cleanup",
   );
 }

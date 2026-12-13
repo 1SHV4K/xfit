@@ -1,5 +1,5 @@
 import { CategoryManagement } from "./categories/CategoryManagement";
-import { NativeRendererDiagnostics } from "./bookmarks/NativeRendererDiagnostics";
+import { NativeRendererDiagnostics, PublicSampleCheck } from "./bookmarks/NativeRendererDiagnostics";
 import { NativeCategorizeButton } from "./bookmarks/NativeCategorizeButton";
 import { isHistoryPage } from "../integration/x/routes";
 import { primaryPermalink } from "../rendering/native-post-identity";
@@ -35,6 +35,11 @@ type PageProps = {
 // Shared across host/header replacements in this document only.
 let lastLibraryHint: string | undefined;
 export function BookmarkPage(props: PageProps) {
+  if (location.pathname === "/i/history" && location.hash === "#xbm-embed-check")
+    return <PublicSampleCheck />;
+  return <AccountPage {...props} />;
+}
+function AccountPage(props: PageProps) {
   const account = useAccount();
   const [confirmed, setConfirmed] = useState(lastLibraryHint ?? account);
   const [resetSelection, setResetSelection] = useState(false);
@@ -306,7 +311,7 @@ function LibraryPage({
     [mounted.map, categoryId],
   );
   const total = view?.data.counts.byCategory[categoryId] ?? 0;
-  const savedMode = preview || !nativeEnabled;
+
   const libraryId = view?.data.libraryId;
   const locate = useCallback(
     (postId: string) => {
@@ -350,11 +355,11 @@ function LibraryPage({
   const renderer = useBookmarkRenderer(
     feed,
     rowsOnly,
-    libraryReady && nativeEnabled !== undefined && (savedMode || mounted.ready)
+    libraryReady && nativeEnabled !== undefined
       ? selected
       : "all",
     matches,
-    nativeEnabled === true && !preview,
+    false,
     total,
     selected === "all" ? "all" : categoryName(selected),
   );
@@ -368,7 +373,7 @@ function LibraryPage({
       const anchor =
         event.target instanceof Element ? event.target.closest("a") : null;
       const article = anchor?.closest<HTMLElement>("article");
-      if (!article || !anchor?.querySelector("time")) return;
+      if (!article || !anchor || primaryPermalink(article)?.link !== anchor) return;
       event.preventDefault();
       event.stopPropagation();
       setPicking(false);
@@ -480,7 +485,7 @@ function LibraryPage({
             />
           )}
 
-        {feed && libraryReady && (selected === "all" || mounted.ready) && (
+        {feed && libraryReady && (selected === "all") && (
           <NativeCategorizeButton
             key={view.data.libraryId}
             view={view.data}
@@ -493,30 +498,16 @@ function LibraryPage({
             }}
           />
         )}
-        {feed && (selected === "all" || mounted.ready) && (
+        <div className="link-tools">
+        {feed && selected === "all" && (
           <button aria-pressed={picking} onClick={() => setPicking(!picking)}>
             {picking
               ? "Click the primary post timestamp (or cancel here)"
               : "Categorize a native post"}
           </button>
         )}
-        {(nativeEnabled || !feed) && selected !== "all" && (
-          <button
-            onClick={() => {
-              const next = !preview;
-              if (isDiagEnabled()) {
-                recordDiag("preview:toggle", {
-                  to: next ? "saved-references" : "native-posts",
-                  category: categoryName(selected),
-                });
-              }
-              setPreview(next);
-            }}
-          >
-            {preview ? "Native posts" : "Saved references"}
-          </button>
-        )}
         <div
+          className="link-drop"
           onDragOver={(event) => {
             if (event.dataTransfer.types.includes("text/uri-list"))
               event.preventDefault();
@@ -544,6 +535,7 @@ function LibraryPage({
         <button aria-expanded={manual} onClick={() => setManual(!manual)}>
           Add by link
         </button>
+        </div>
         {manual && (
           <form
             onSubmit={(e) => {
@@ -640,8 +632,7 @@ function LibraryPage({
             )}
             {!feed && !preview && (
               <p>
-                Category view unavailable on this layout. Showing X’s native
-                bookmarks.
+                X’s native bookmarks remain below this category on this layout.
               </p>
             )}
             {(!feed || !total) && (
@@ -653,39 +644,7 @@ function LibraryPage({
                 Return to All Bookmarks
               </button>
             )}
-            {nativeEnabled && !preview && feed && (
-              <p>
-                {renderer.native
-                  ? renderer.rendered.length === total
-                    ? null
-                    : `${renderer.rendered.length} of ${total} saved posts are currently loaded by X.`
-                  : renderer.scan?.summary.reason === "no native articles found"
-                    ? "Waiting for X to load posts."
-                    : renderer.scan?.summary.unresolvedPrimaryIds
-                      ? "Some native post identities are ambiguous. Showing X’s native bookmarks."
-                      : renderer.scan || renderer.failed
-                        ? "This layout cannot filter posts safely. Showing X’s native bookmarks."
-                        : "Checking native rows…"}
-              </p>
-            )}
-            {import.meta.env.MODE === "fixture" &&
-              !nativeEnabled &&
-              renderer.native && (
-                <p>
-                  {renderer.rendered.length} of {total} local references in the
-                  loaded fixture feed. Other saved references appear as links.
-                </p>
-              )}
-            {nativeEnabled && !preview && total > renderer.rendered.length && (
-              <button onClick={() => setPreview(true)}>
-                View all {total} saved references
-              </button>
-            )}
-            {feed && total > 0 && (
-              <button onClick={() => chooseCategory("all")}>
-                Browse all bookmarks
-              </button>
-            )}
+
             {mounted.error && (
               <p role="alert">
                 {mounted.error}{" "}
@@ -693,9 +652,9 @@ function LibraryPage({
               </p>
             )}
             {!total && <p>No bookmarks in {categoryName(selected)} yet.</p>}
-            {savedMode && (feed || preview) && (
+            {(
               <SavedReferences
-                key={selected ?? "uncategorized"}
+                key={JSON.stringify([view.data.libraryId, selected])}
                 account={account}
                 libraryId={view.data.libraryId}
                 categoryId={categoryId}

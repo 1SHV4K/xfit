@@ -1,3 +1,5 @@
+import { browser } from "wxt/browser";
+import { accountHint } from "../../integration/x/account-context";
 import { useEffect, useRef, useState } from "react";
 import { useCategories } from "../LibraryCategories";
 import { CategoryFields, type CategoryInput } from "./CategoryFields";
@@ -85,6 +87,12 @@ export function CategoryManagement({
       </h2>
       {mode === "manage" ? (
         <>
+          <button disabled={busy} onClick={async () => {
+            const opened = await browser.runtime.sendMessage({
+              type: "OPEN_LIBRARIES", account: accountHint(document),
+            }).catch(() => false);
+            if (!opened) fail("Unable to open the local library overview.");
+          }}>View local libraries</button>
           <p>Uncategorized ({counts.uncategorized})</p>
           {categories.map((c, i) => (
             <div

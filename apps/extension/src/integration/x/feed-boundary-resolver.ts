@@ -20,6 +20,14 @@ export function resolveFeedBoundary(
   const posts = Array.from(column.querySelectorAll("article")).filter(
     (post) => !post.closest('[hidden],[aria-hidden="true"]'),
   );
+  if (!id && block.matches("main > div > header") && sibling instanceof HTMLElement && sibling.matches("div")) {
+    const sections = sibling.querySelectorAll<HTMLElement>("section");
+    const section = sections[0];
+    if (sections.length === 1 && section && posts.length &&
+        posts.every(post => section.contains(post) && post.closest('ul > li > [role="article"]')) &&
+        !Array.from(section.querySelectorAll(selectors.surroundingControls + ',[role="tablist"],aside')).some(el => !el.closest("article")))
+      return {feed: section, reason: "History bookmark list", rowsOnly: false};
+  }
   const candidate = id ? linkedPanel : namedTimeline;
   const semantic =
     candidate &&

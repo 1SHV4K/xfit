@@ -23,7 +23,7 @@ function tabName(tab: HTMLElement): TabName | null {
     .map((id) => document.getElementById(id)?.textContent ?? "")
     .join(" ")
     .trim();
-  recognize(labelledBy || tab.getAttribute("aria-label") || tab.textContent);
+  recognize(labelledBy || tab.getAttribute("aria-label") || tab.innerText || tab.textContent);
   const panelId = tab.getAttribute("aria-controls");
   if (
     panelId &&

@@ -77,7 +77,7 @@ try {
   await picker.getByText("No custom categories yet.").waitFor();
   await createAssign("Second");
   await button("Second (1)").click();
-  await chip("Move to category · Second").waitFor();
+  await button("Move to category · Second").waitFor();
   await switchTo("alice");
   await chip("Move to category · First").waitFor();
   assert.equal(await button("Second (1)").count(), 0);
@@ -152,6 +152,16 @@ try {
         !!article.querySelector('[data-testid="removeBookmark"]'),
     ),
   );
+  await button("Manage categories").click();
+  const opened = context.waitForEvent("page", {timeout: 5000});
+  await button("View local libraries").click();
+  const overview = await opened;
+  overview.setDefaultTimeout(5000);
+  await overview.getByText(/Active at opening.*@alice/).waitFor();
+  assert.equal(await overview.locator("section").count(), 3);
+  for (const name of ["First", "Second", "Independent"])
+    assert.ok((await overview.locator("main").innerText()).includes(name + " (1)"));
+  await overview.close();
   console.log(
     "PASS delayed feed, reused native rows, nested media tablist, three account bindings, confirmation, inline and independent creation, repeat switch and isolated indicators without refresh",
   );

@@ -218,3 +218,53 @@ input:focus-visible {
   height: 20px;
   line-height: 16px;
 }
+.category-posts li { border: 0; padding-block: 10px; }
+.post-actions, .rich-consent {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px;
+  max-width: 550px;
+  margin: 8px auto;
+  font-size: 13px;
+}
+.rich-consent { flex-wrap: nowrap; align-items: flex-start; }
+.post-actions p { width: 100%; margin: 2px 0; }
+.post-actions button { border: 0; color: inherit; padding: 4px; }
+.post-actions button:hover { background: var(--hover); }
+
+section[aria-label="Local bookmarks"] {
+  border: 0;
+  padding: 12px 16px;
+  font: inherit;
+  --rule: color-mix(in srgb, currentColor 14%, transparent);
+}
+.expanded-nav .bar button:not([aria-pressed="true"]),
+.link-tools button, .feed-tools select, .feed-tools button {
+  background: transparent;
+  border-color: transparent;
+  color: inherit;
+}
+.expanded-nav .bar button[aria-pressed="true"] {
+  background: var(--hover);
+  border-color: transparent;
+  color: inherit;
+  font-weight: 650;
+  box-shadow: inset 0 -2px #1d9bf0;
+}
+.link-tools, .feed-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.link-tools, .feed-tools, .privacy { font-size: 13px; margin-block: 6px; }
+.link-tools button:hover, .feed-tools select:hover, .expanded-nav .bar button:hover { background: var(--hover); }
+.link-drop { color: var(--muted); flex: 1; min-width: 100px; }
+.link-tools button { color: #1d9bf0; padding-inline: 4px; }
+.feed-tools input { flex: 1 1 9rem; min-width: 0; background: var(--hover); border: 0; border-radius: 20px; padding: 8px 12px; }
+.feed-tools select { max-width: 100%; padding-inline: 4px; }
+.feed-tools option { background: Canvas; color: CanvasText; }
+.privacy summary { cursor: pointer; color: var(--muted); width: fit-content; }
+section[aria-label="Local bookmarks"] h3 { margin: 8px 0; font-size: 15px; }
+.category-posts { margin: 8px -16px 0; }
+.category-posts li { border-block-start: 1px solid var(--rule); padding: 8px 12px; }
+.category-posts iframe { border: 0; background: transparent; }
+.post-actions { margin-block: 4px; color: var(--muted); }
+.post-actions a { color: #1d9bf0; text-decoration: none; margin-inline-end: auto; }
+.post-actions .post-control { border: none; background: transparent; }

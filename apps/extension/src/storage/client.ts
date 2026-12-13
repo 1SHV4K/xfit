@@ -15,13 +15,13 @@ function subscribe(notify: () => void) {
         r.type === "attributes"
           ? r.target instanceof Element &&
             (r.target.matches(profile) ||
-              ["AppTabBar_Profile_Link", "loginButton"].includes(
+              ["AppTabBar_Profile_Link", "loginButton", "Profile"].includes(
                 r.oldValue ?? "",
               ))
           : [...r.addedNodes, ...r.removedNodes].some(
               (n) =>
                 n instanceof Element &&
-                (n.matches(profile) || n.querySelector(profile)),
+                (n.matches(profile + ',a[aria-label="Profile"]') || n.querySelector(profile + ',a[aria-label="Profile"]')),
             ),
       )
     )
@@ -30,7 +30,7 @@ function subscribe(notify: () => void) {
   observer.observe(document.body, {
     childList: true,
     subtree: true,
-    attributeFilter: ["href", "data-testid"],
+    attributeFilter: ["href", "data-testid", "aria-label"],
     attributeOldValue: true,
   });
   return () => observer.disconnect();

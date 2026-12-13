@@ -14,6 +14,14 @@ export function inspectPrimary(article: HTMLElement) {
   const headers = [...article.querySelectorAll(header)].filter(
     (el) => el.closest("article") === article && !el.closest(quote),
   );
+  if (!headers.length && article.matches('ul > li > [role="article"] > article')) {
+    const candidates = Array.from(article.querySelectorAll<HTMLAnchorElement>('a[href*="/status/"]')).filter(a =>
+      a.closest("article") === article && !a.parentElement?.closest(quote) &&
+      a.origin === "https://x.com" && /^\/\w{1,15}\/status\/[1-9]\d{0,19}\/?$/.test(a.pathname));
+    const link = candidates[0];
+    if (link && candidates.length === 1)
+      return {ref: { link, url: normalizePostUrl(link.origin + link.pathname) }, reason: null};
+  }
   if (headers.length !== 1)
     return {
       ref: null,

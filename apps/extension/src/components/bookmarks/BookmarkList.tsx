@@ -1,20 +1,17 @@
-import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { ExperimentalBookmark } from "../../types/bookmark";
 import { BookmarkLinkCard, type MoveBookmark } from "./BookmarkLinkCard";
 import {
-  categoryQueue,
+
   INITIAL_POST_COUNT,
   POST_BATCH_SIZE,
   PREFETCH_REMAINING_POSTS,
 } from "../../rendering/category-render-queue";
-import {
-  loadPublishedPost,
-  type EmbedResult,
-} from "../../rendering/embedded-post-renderer";
+import { categoryEmbeds } from "../../rendering/category-embeds";
 import { scrollContainer } from "../../integration/x/navigation-layout";
 
 export function BookmarkList({
-  scopeKey,
+  rich,
   rows,
   hasMore,
   loadingMore,
@@ -23,7 +20,7 @@ export function BookmarkList({
   remove,
   locate,
 }: {
-  scopeKey: string;
+  rich: boolean;
   rows: ExperimentalBookmark[];
   hasMore: boolean;
   loadingMore: boolean;
@@ -33,57 +30,32 @@ export function BookmarkList({
   locate: (id: string) => void;
 }) {
   const [limit, setLimit] = useState(INITIAL_POST_COUNT);
-  const [results, setResults] = useState(
-    () => new Map<string, EmbedResult | "loading" | "error">(),
-  );
-  const queue = useRef<ReturnType<typeof categoryQueue<EmbedResult>> | null>(
-    null,
-  );
-  const cache = useRef(new Map<string, EmbedResult>());
+  const [dark, setDark] = useState<boolean>();
+  const register = useMemo(() => rich && dark !== undefined ? categoryEmbeds(dark) : undefined, [rich, dark]);
   const listRef = useRef<HTMLUListElement>(null);
+  useEffect(() => {
+    const list = listRef.current;
+    if (!list || !rich) return;
+    const sync = () => {
+      const [r = 0, g = 0, b = 0] = getComputedStyle(list).color.match(/\d+/g)?.map(Number) ?? [];
+      setDark(r * .299 + g * .587 + b * .114 > 135);
+    };
+    const observer = new MutationObserver(sync);
+    const host = (list.getRootNode() as ShadowRoot).host;
+    for (let n: Element | null = host; n; n = n.parentElement)
+      observer.observe(n, {attributeFilter: ["class", "style", "data-theme"]});
+    const scheme = matchMedia("(prefers-color-scheme: dark)");
+    scheme.addEventListener("change", sync);
+    sync();
+    return () => {
+      scheme.removeEventListener("change", sync);
+      observer.disconnect();
+    };
+  }, [rich]);
   const sentinelRef = useRef<HTMLButtonElement>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
   const [scrolled, setScrolled] = useState(false);
-
-  useLayoutEffect(() => {
-    setLimit(INITIAL_POST_COUNT);
-    setResults(new Map());
-    setScrolled(false);
-    const q = categoryQueue(
-      rowsRef.current,
-      async (row, signal) => {
-        const key = JSON.stringify([
-          row.postId,
-          row.normalizedUrl,
-          row.localOnly,
-        ]);
-        const cached = cache.current.get(key);
-        if (cached) return cached;
-        const result = await loadPublishedPost(row, signal);
-        if (!signal.aborted) cache.current.set(key, result);
-        return result;
-      },
-      (id, value) =>
-        setResults((old) => {
-          if (old.get(id) === value) return old;
-          const next = new Map(old);
-          next.set(id, value);
-          return next;
-        }),
-    );
-    queue.current = q;
-    q.reveal(INITIAL_POST_COUNT);
-    return () => {
-      q.dispose();
-      queue.current = null;
-    };
-  }, [scopeKey]);
-
-  useEffect(() => {
-    queue.current?.append(rows);
-    queue.current?.reveal(limit);
-  }, [rows, limit]);
 
   const displayedCount = Math.min(limit, rows.length);
   const canShowMore = displayedCount < rows.length || hasMore;
@@ -143,7 +115,7 @@ export function BookmarkList({
   const visibleRows = rows.slice(0, limit);
   return (
     <>
-      <ul ref={listRef}>
+      <ul className="category-posts" ref={listRef}>
         {visibleRows.map((row) => (
           <BookmarkLinkCard
             key={row.postId}
@@ -151,7 +123,7 @@ export function BookmarkList({
             move={move}
             remove={remove}
             locate={locate}
-            result={results.get(row.postId)}
+            register={register}
           />
         ))}
       </ul>

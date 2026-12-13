@@ -207,12 +207,21 @@ try {
       makeCell("995", 2400),
     ];
     list.append(...cells, wrap());
+    const loader = document.createElement("div");
+    loader.setAttribute("role", "progressbar");
+    loader.style.height = "36px";
+    const skeleton = document.createElement("div");
+    skeleton.dataset.testid = "cellInnerDiv";
+    skeleton.style.height = "64px";
     const section = document.createElement("section");
-    section.append(wrap(), wrap(list));
+    section.append(wrap(), wrap(list), loader, skeleton);
     const controls = wrap(wrap(), header);
     column.replaceChildren(wrap(controls, wrap(wrap(section)), wrap()));
     return {
       list,
+      section,
+      loader,
+      skeleton,
       controls,
       cells,
       makeCell,
@@ -311,21 +320,30 @@ try {
     .nth(3)
     .getByRole("button", { name: "Move to category · Programming", exact: true })
     .waitFor();
-  // Switching between Saved references and Native posts restores visible native content.
+  // Switching between Saved references and Native posts suppresses native loaders/skeletons and restores visible native content.
   for (let i = 0; i < 3; i++) {
     await host.getByRole("button", { name: "Saved references" }).click();
     await host.getByRole("link", { name: "Open on X" }).waitFor();
+    assert.ok(
+      await virtual.evaluate(({ loader, skeleton, cells }) =>
+        !loader.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !skeleton.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+        !cells[3].checkVisibility({ visibilityProperty: true, opacityProperty: true }),
+      ),
+    );
     await host.getByRole("button", { name: "Native posts" }).click();
     await host.locator('[data-feed-mode="native-category"]').waitFor();
     assert.ok(
-      await virtual.evaluate(({ cells }) => {
+      await virtual.evaluate(({ cells, loader, skeleton }) => {
         const r = cells[3].getBoundingClientRect();
         return (
           r.width > 0 &&
           r.height > 0 &&
           r.top >= 0 &&
           r.top < window.innerHeight &&
-          cells[3].checkVisibility({ visibilityProperty: true, opacityProperty: true })
+          cells[3].checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+          loader.checkVisibility({ visibilityProperty: true, opacityProperty: true }) &&
+          skeleton.checkVisibility({ visibilityProperty: true, opacityProperty: true })
         );
       }),
     );

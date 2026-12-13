@@ -40,7 +40,7 @@ export async function checkLoading(page, development) {
     await cards.click();
     await host
       .getByText(
-        "Category view unavailable on this layout. Showing X’s native bookmarks.",
+        "X’s native bookmarks remain below this category on this layout.",
       )
       .waitFor();
 

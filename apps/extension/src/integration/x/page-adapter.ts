@@ -1,7 +1,11 @@
 import { selectors } from "./selectors";
 // Provisional English landmarks. Keep uncertain native regions visible.
 export function findBookmarksPageContainer() {
-  return document.querySelector<HTMLElement>(selectors.column);
+  const column = document.querySelector<HTMLElement>(selectors.column);
+  if (column || location.pathname !== "/i/history")
+    return column;
+  const headers = document.querySelectorAll<HTMLElement>("main > div > header");
+  return headers.length === 1 ? headers[0]!.parentElement : null;
 }
 export function findAnchors(column: HTMLElement) {
   const header = Array.from(column.querySelectorAll(selectors.heading)).find(

@@ -8,11 +8,8 @@ import { categories } from "../types/category";
 import samples from "../../../../tests/fixtures/sample-bookmarks.json";
 import { normalizePostUrl, extractPostId } from "../utils/post-url";
 import { Database, StorageError } from "./database";
-export const legacyKeys = [
-  "phase0.library.v2",
-  "phase0.test-library.v1",
-  "phase0.fixture.v2",
-];
+import { legacyKeys } from "./legacy-keys";
+export { legacyKeys };
 export async function initialize(
   db: Database,
   read: () => Promise<Record<string, unknown>>,

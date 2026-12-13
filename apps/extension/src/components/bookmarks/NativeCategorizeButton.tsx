@@ -23,7 +23,7 @@ function placement(article: HTMLElement, feed: HTMLElement) {
       el.closest("article") === article &&
       !el.closest('blockquote,[data-testid="quoteTweet"],[role="link"]') &&
       el.querySelector(
-        '[data-testid="reply"],[data-testid="like"],[data-testid="unlike"]',
+        '[data-testid="reply"],[data-testid="like"],[data-testid="unlike"],button[aria-label="Remove bookmark" i]',
       ),
   );
   if (bars.length !== 1) return "action group absent or ambiguous";

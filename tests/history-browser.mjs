@@ -83,7 +83,7 @@ export async function checkHistory(page) {
   await host.getByRole("button", { name: "AI (4)" }).click();
   await host
     .getByText(
-      "Category view unavailable on this layout. Showing X’s native bookmarks.",
+      "X’s native bookmarks remain below this category on this layout.",
     )
     .waitFor();
   assert.ok(await feed.isVisible());

@@ -56,7 +56,7 @@ try {
   );
   const video = await first.locator("video").elementHandle();
   await button("Anime (1)").click();
-  await chip.click();
+  await button("Move to category · Anime").click();
   assert.equal(
     await picker
       .getByRole("button", { name: "Anime", exact: true, pressed: true })
@@ -66,7 +66,7 @@ try {
   await picker.getByRole("button", { name: "Keep Uncategorized" }).click();
   await host.getByText("No bookmarks in Anime yet.").waitFor();
   await button("Uncategorized (1)").click();
-  await chip.click();
+  await button("Move to category · Uncategorized").click();
   await picker.getByRole("button", { name: "Anime", exact: true }).click();
   await button("Anime (1)").click();
   assert.ok(await video.evaluate((el) => el.isConnected));

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import {
   UNCATEGORIZED_ID,
@@ -30,6 +30,35 @@ export function SavedReferences({
   omit: string[];
   locate: (id: string) => void;
 }) {
+  const preference = "rich." + libraryId + "." + categoryId;
+  const [consent, setConsent] = useState(false);
+  const [privacyError, setPrivacyError] = useState(false);
+  useEffect(() => {
+    let current = true;
+    function changed(changes: Record<string, {newValue?: unknown}>, area: string) {
+      if (area !== "local" || !Object.hasOwn(changes, preference)) return;
+      current = false;
+      setConsent(changes[preference]?.newValue === true);
+      setPrivacyError(false);
+    }
+    browser.storage.onChanged.addListener(changed);
+    browser.storage.local.get(preference).then(data => {
+      if (current) setConsent(data[preference] === true);
+    }).catch(() => { if (current) setPrivacyError(true); });
+    return () => {
+      current = false;
+      browser.storage.onChanged.removeListener(changed);
+    };
+  }, [preference]);
+  async function updateConsent(enabled: boolean) {
+    setConsent(enabled);
+    try {
+      await browser.storage.local.set({[preference]: enabled});
+      setPrivacyError(false);
+    } catch {
+      setConsent(false); setPrivacyError(true);
+    }
+  }
   const [text, setText] = useState(""),
     [search, setSearch] = useState("");
   const [libraryWide, all] = useState(false),
@@ -81,7 +110,7 @@ export function SavedReferences({
             boundedScan: true,
             search,
             sort,
-            limit: Math.max(1, batchTarget - visibleAdded + omitSet.size),
+            limit: Math.min(200, Math.max(1, batchTarget - visibleAdded + omitSet.size)),
             cursor: continuation ?? undefined,
           });
           if (version !== generation.current) return;
@@ -118,25 +147,19 @@ export function SavedReferences({
     [account, libraryId, categoryId, search, sort, libraryWide],
   );
 
-  useEffect(() => {
+  const lastScope = useRef("");
+  useLayoutEffect(() => {
     const version = ++generation.current;
-    rows([]);
-    next(null);
-    void load(null, version, INITIAL_POST_COUNT);
-    return () => {
-      generation.current++;
-    };
-  }, [scopeKey, load]);
-
-  useEffect(() => {
-    if (!retry) return;
-    const version = ++generation.current;
-    const target = Math.max(INITIAL_POST_COUNT, recordsRef.current.length);
-    void load(null, version, target);
-    return () => {
-      generation.current++;
-    };
-  }, [retry, load]);
+    const reset = lastScope.current !== scopeKey;
+    lastScope.current = scopeKey;
+    if (reset) {
+      rows([]);
+      next(null);
+    }
+    void load(null, version, reset ? INITIAL_POST_COUNT :
+      Math.max(INITIAL_POST_COUNT, recordsRef.current.length));
+    return () => { generation.current++; };
+  }, [scopeKey, retry, load]);
 
   const loadMore = useCallback(() => {
     if (!inFlight.current && cursorRef.current) {
@@ -152,17 +175,17 @@ export function SavedReferences({
         ...b,
         categoryId: b.categoryId === UNCATEGORIZED_ID ? null : b.categoryId,
         source: "manual" as const,
-        localOnly: b.previewPolicy === "local-only",
+        localOnly: b.previewPolicy !== "public-preview-allowed",
       }));
   }, [records, omit]);
 
   return (
     <div aria-label="Saved references">
-      <div className="bar">
+      <div className="bar feed-tools">
         <input
           type="search"
           aria-label="Search saved references"
-          placeholder="Search saved references"
+          placeholder="Search bookmarks"
           maxLength={256}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -183,15 +206,15 @@ export function SavedReferences({
           onChange={(e) => all(e.target.value === "library")}
         >
           <option value="category">This category</option>
-          <option value="library">All local references</option>
+          <option value="library">Library</option>
         </select>
         <select
           aria-label="Sort saved references"
           value={sort}
           onChange={(e) => setSort(e.target.value as PageQuery["sort"])}
         >
-          <option value="discovered-newest">Recently recorded</option>
-          <option value="discovered-oldest">Oldest recorded</option>
+          <option value="discovered-newest">Newest added</option>
+          <option value="discovered-oldest">Oldest added</option>
           <option value="saved-newest">Recently bookmarked</option>
           <option value="saved-oldest">Oldest bookmarked</option>
         </select>
@@ -203,11 +226,23 @@ export function SavedReferences({
             : "Unknown bookmark dates appear last."}
         </p>
       )}
+      {!libraryWide && <details className="privacy">
+        <summary>Privacy · Rich posts {consent ? "on" : "off"}</summary>
+        <label className="rich-consent">
+          <input type="checkbox" checked={consent}
+            onChange={e => void updateConsent(e.target.checked)} />
+          I confirm preview-enabled posts in this category are public. Share their IDs with
+          x-bookmark-renderer.pages.dev and X when viewed. This includes future additions.
+          Mark protected posts local-only. Uncheck to stop loading and remove embeds.
+        </label>
+      </details>}
+      {privacyError && <p role="alert">Could not read or save privacy settings. Check before reloading.</p>}
       {results.length > 0 && (
         <BookmarkList
-          scopeKey={scopeKey}
+          key={scopeKey}
+          rich={consent && !libraryWide}
           rows={results}
-          hasMore={!!cursor}
+          hasMore={!!cursor && !error}
           loadingMore={busy && records.length > 0}
           onNeedMore={loadMore}
           move={move}

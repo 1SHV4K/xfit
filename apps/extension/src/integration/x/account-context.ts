@@ -1,5 +1,5 @@
 // The global profile navigation link is a context hint supplied by the page.
-export const profileSelector = 'a[data-testid="AppTabBar_Profile_Link"]';
+export const profileSelector = 'a[data-testid="AppTabBar_Profile_Link"],nav a[aria-label="Profile"]';
 export const loginSelector = 'a[data-testid="loginButton"]';
 
 export function accountHint(doc: Document): string | null {

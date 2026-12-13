@@ -215,7 +215,7 @@ try {
   await button("AI (4)").click();
   await host
     .getByText(
-      "Category view unavailable on this layout. Showing X’s native bookmarks.",
+      "X’s native bookmarks remain below this category on this layout.",
     )
     .waitFor();
   await page.goto("https://x.com/i/bookmarks?unsupported");

@@ -31,6 +31,14 @@ export default defineBackground(() => {
       (sender.frameId !== 0 || new URL(sender.url).origin !== "https://x.com")
     )
       return;
+    if (!extension && raw?.type === "OPEN_LIBRARIES" &&
+        typeof raw.account === "string" && /^[a-z0-9_]{1,15}$/.test(raw.account)) {
+      db.settings.get("account." + raw.account).then(binding =>
+        browser.tabs.create({url: browser.runtime.getURL("/library.html") +
+          (binding ? "#" + encodeURIComponent(binding.value) : "")})
+      ).then(() => respond(true), () => respond(false));
+      return true;
+    }
     if (raw?.type === "PING") {
       respond("PONG");
       return;

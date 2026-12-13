@@ -1,0 +1,7 @@
+{
+  "manifest_version": 3,
+  "name": "X Bookmark Manager – Local feasibility probe",
+  "version": "0.0.1",
+  "options_page": "index.html",
+  "host_permissions": ["https://publish.x.com/*"]
+}
