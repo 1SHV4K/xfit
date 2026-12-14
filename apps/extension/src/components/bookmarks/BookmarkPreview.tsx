@@ -20,6 +20,7 @@ export function BookmarkPreview({
       {!published && <p>{row.normalizedUrl}</p>}
       <a
         href={row.normalizedUrl}
+        title="Read the full post, like, reply, repost or visit the profile on X"
         onClick={(event) => {
           const entry = historyEntryKey();
           if (

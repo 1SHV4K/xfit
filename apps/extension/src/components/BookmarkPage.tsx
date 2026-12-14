@@ -530,7 +530,7 @@ function LibraryPage({
           }}
           tabIndex={-1}
         >
-          Drop a post link here to categorize it
+          Drop a post link here
         </div>
         <button aria-expanded={manual} onClick={() => setManual(!manual)}>
           Add by link
@@ -628,7 +628,7 @@ function LibraryPage({
               {categoryName(selected)} · {total} saved
             </h3>
             {selected === null && (
-              <small>Uncategorized counts locally recorded references.</small>
+              <small>Posts you saved locally without a category.</small>
             )}
             {!feed && !preview && (
               <p>
@@ -652,8 +652,7 @@ function LibraryPage({
               </p>
             )}
             {!total && <p>No bookmarks in {categoryName(selected)} yet.</p>}
-            {(
-              <SavedReferences
+            <SavedReferences
                 key={JSON.stringify([view.data.libraryId, selected])}
                 account={account}
                 libraryId={view.data.libraryId}
@@ -663,7 +662,6 @@ function LibraryPage({
                 remove={removeSaved}
                 move={moveSaved}
               />
-            )}
           </>
         )}
       </section>

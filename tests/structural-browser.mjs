@@ -130,7 +130,15 @@ export async function checkPreviewQueue(page) {
   assert.equal(await host.locator("[data-preview]").count(), 0);
   await host.getByRole("button", {name:"Programming (6)"}).click();
   await host.getByText("Privacy · Rich posts on").click();
-  await host.locator("iframe").first().waitFor();
+  const card = host.locator(".category-posts li").first();
+  await card.locator("[data-preview=rendered]").waitFor();
+  const playing = await card.locator("iframe").elementHandle();
+  await card.scrollIntoViewIfNeeded();
+  const rect = await playing.boundingBox();
+  await page.mouse.click(rect.x + 40, rect.y + 60);
+  await page.waitForFunction(frame => frame.getRootNode().activeElement === frame, playing);
+  await host.locator(".category-posts li").last().scrollIntoViewIfNeeded();
+  await page.waitForFunction(frame => !frame.isConnected, playing);
   await host.getByRole("checkbox",{name:/I confirm/}).uncheck();
   await host.getByText("Privacy · Rich posts off").waitFor();
   assert.equal(await host.locator("iframe").count(),0);

@@ -223,7 +223,11 @@ export function CategoryNavigation({
   return (
     <>
       <div ref={expanded} className="expanded-nav">
-        <h2>Categories</h2>
+        <div className="category-heading">
+          <h2>Categories</h2>
+          <button aria-label="+ Create category" onClick={() => manage("create")}>+ New</button>
+          <button aria-label="Manage categories" onClick={() => manage("manage")}>Manage</button>
+        </div>
         <div className="bar" role="group" aria-label="Bookmark categories">
           {options.map(({ id, label }) => (
             <CategoryTab
@@ -235,8 +239,6 @@ export function CategoryNavigation({
               {label}
             </CategoryTab>
           ))}
-          <button onClick={() => manage("create")}>+ Create category</button>
-          <button onClick={() => manage("manage")}>Manage categories</button>
         </div>
       </div>
       {compact &&

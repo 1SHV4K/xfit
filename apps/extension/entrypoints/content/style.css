@@ -268,3 +268,37 @@ section[aria-label="Local bookmarks"] h3 { margin: 8px 0; font-size: 15px; }
 .post-actions { margin-block: 4px; color: var(--muted); }
 .post-actions a { color: #1d9bf0; text-decoration: none; margin-inline-end: auto; }
 .post-actions .post-control { border: none; background: transparent; }
+
+.widget-help, .preview-error { font-size: 13px; color: var(--muted); margin: 6px 0; }
+.preview-error { display: flex; align-items: center; gap: 12px; }
+.preview-error button { border: 0; font-weight: 600; }
+.category-posts [data-preview="loading"] {
+  min-height: 160px;
+  max-width: 550px;
+  margin: auto;
+  background:
+    radial-gradient(circle 18px at 21px 24px, var(--hover) 98%, transparent),
+    linear-gradient(var(--hover) 0 0) 52px 12px / 32% 12px no-repeat,
+    linear-gradient(var(--hover) 0 0) 52px 33px / 20% 8px no-repeat,
+    linear-gradient(var(--hover) 0 0) 4px 66px / 92% 11px no-repeat,
+    linear-gradient(var(--hover) 0 0) 4px 90px / 69% 11px no-repeat;
+}
+.post-actions :is(button,a), .privacy summary { min-height: 32px; display: inline-flex; align-items: center; }
+.privacy summary::before { content: "›"; margin-right: 6px; }
+.privacy[open] summary::before { transform: rotate(90deg); }
+:is(button, input, select, a, summary):focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.post-actions a:hover, .privacy summary:hover { text-decoration: underline; }
+@media (max-width: 520px) {
+  section[aria-label="Local bookmarks"] { padding-inline: 10px; }
+  .category-posts { margin-inline: -10px; }
+  .link-drop { display: none; }
+  .feed-tools input { flex-basis: 100%; }
+  .expanded-nav .bar { gap: 2px; }
+  .expanded-nav button { font-size: 13px; padding: 6px 8px; }
+}
+.category-heading { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
+.category-heading h2 { margin-inline-end: auto; }
+.category-heading button, .manage-row button { font-size: 13px; border: 0; border-radius: 16px; min-height: 32px; }
+.category-heading button:hover, .manage-row button:enabled:hover { background: var(--hover); }
+.manage-row strong { min-width: 0; flex: 1 1 8rem; overflow-wrap: anywhere; }
+.management { border-color: var(--border); }

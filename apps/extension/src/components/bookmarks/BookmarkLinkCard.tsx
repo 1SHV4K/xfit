@@ -22,20 +22,25 @@ export const BookmarkLinkCard = memo(function BookmarkLinkCard({
   locate: (id: string) => void;
 }) {
   const container = useRef<HTMLDivElement>(null);
+  const [attempt, retry] = useState(0);
   const [state, setState] = useState("local");
   useLayoutEffect(() => {
     setState("local");
     if (!register || row.localOnly || !container.current) return;
+    setState("loading");
     return register(container.current, row.postId, (ready, failed) =>
-      setState(ready ? "rendered" : failed ? "unavailable" : "local"));
-  }, [register, row.localOnly, row.postId]);
+      setState(ready ? "rendered" : failed ? "unavailable" : "loading"));
+  }, [register, row.localOnly, row.postId, attempt]);
   return (
     <li>
-      <div ref={container} data-preview={state} />
+      <div ref={container} data-preview={state} aria-busy={state === "loading"} />
       {row.localOnly && <small>Protected post · local reference only.</small>}
-      {state === "unavailable" && <small>Preview unavailable</small>}
+      {state === "unavailable" && <div role="status" className="preview-error">
+        <small>Preview unavailable</small>
+        <button onClick={() => retry(n => n + 1)}>Retry preview</button>
+      </div>}
       <div className="post-actions">
-      <BookmarkPreview row={row} published={state === "rendered"} />
+      <BookmarkPreview row={row} published={state === "rendered" || state === "loading"} />
       <PostCategoryControl
         categoryId={row.categoryId}
         open={(anchor) => move(row, anchor)}

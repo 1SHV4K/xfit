@@ -185,7 +185,7 @@ export function SavedReferences({
         <input
           type="search"
           aria-label="Search saved references"
-          placeholder="Search bookmarks"
+          placeholder="Search titles or links"
           maxLength={256}
           value={text}
           onChange={(e) => setText(e.target.value)}
@@ -237,6 +237,9 @@ export function SavedReferences({
         </label>
       </details>}
       {privacyError && <p role="alert">Could not read or save privacy settings. Check before reloading.</p>}
+      {consent && !libraryWide && results.length > 0 && (
+        <p className="widget-help">Use <strong>Open on X</strong> for the full post, profiles, likes, replies and reposts.</p>
+      )}
       {results.length > 0 && (
         <BookmarkList
           key={scopeKey}
@@ -251,14 +254,14 @@ export function SavedReferences({
         />
       )}
       {busy && records.length === 0 && (
-        <p role="status">Loading saved references…</p>
+        <p role="status">Loading bookmarks…</p>
       )}
       {error && (
         <p role="alert">
           {error} <button onClick={() => again((n) => n + 1)}>Retry</button>
         </p>
       )}
-      {!busy && !error && !records.length && (
+      {!busy && !error && !records.length && (search || libraryWide) && (
         <p>No matching local references.</p>
       )}
       {!busy && !error && records.length > 0 && !cursor && (
