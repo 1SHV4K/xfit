@@ -19,9 +19,7 @@ Open Chrome’s extensions manager, enable **Developer mode**, choose **Load unp
 
 ```sh
 pnpm exec playwright-core install chromium --no-shell
-pnpm --filter extension exec wxt build --mode fixture
 pnpm test:browser
-TEST_BUILD=production pnpm test:browser
 ```
 
-The test opens a disposable browser profile and serves synthetic HTML at the X URL inside that profile. Set `CHROMIUM_PATH` to an extension-capable Chromium executable if using an existing installation. Only the fixture build listens for mock save acknowledgements. Use the production build on X.
+The test opens a disposable browser profile and serves synthetic HTML at the X URL inside that profile. Set `CHROMIUM_PATH` to an extension-capable Chromium executable if using an existing installation. Use the production build on X.

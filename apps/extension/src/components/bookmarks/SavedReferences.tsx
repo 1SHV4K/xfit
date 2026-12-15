@@ -1,10 +1,7 @@
+import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "wxt/browser";
-import {
-  UNCATEGORIZED_ID,
-  type Bookmark,
-  type PageQuery,
-} from "@xbm/shared";
+import type { Bookmark, PageQuery } from "@xbm/shared";
 import { call } from "../../storage/client";
 import type { MoveBookmark } from "./BookmarkLinkCard";
 import { BookmarkList } from "./BookmarkList";
@@ -19,7 +16,6 @@ export function SavedReferences({
   categoryId,
   move,
   remove,
-  omit,
   locate,
 }: {
   account: string;
@@ -27,7 +23,6 @@ export function SavedReferences({
   categoryId: string;
   move: MoveBookmark;
   remove: (id: string) => void;
-  omit: string[];
   locate: (id: string) => void;
 }) {
   const preference = "rich." + libraryId + "." + categoryId;
@@ -74,8 +69,6 @@ export function SavedReferences({
   cursorRef.current = cursor;
   const recordsRef = useRef<Bookmark[]>(records);
   recordsRef.current = records;
-  const omitRef = useRef(omit);
-  omitRef.current = omit;
 
   useEffect(() => {
     const timer = setTimeout(() => setSearch(text.trim()), 200);
@@ -100,8 +93,6 @@ export function SavedReferences({
       try {
         let continuation = after;
         const page: Bookmark[] = [];
-        let visibleAdded = 0;
-        const omitSet = new Set(omitRef.current);
         do {
           const result = await call(account, {
             type: "PAGE",
@@ -110,16 +101,13 @@ export function SavedReferences({
             boundedScan: true,
             search,
             sort,
-            limit: Math.min(200, Math.max(1, batchTarget - visibleAdded + omitSet.size)),
+            limit: Math.min(200, Math.max(1, batchTarget - page.length)),
             cursor: continuation ?? undefined,
           });
           if (version !== generation.current) return;
           page.push(...result.rows);
-          for (const row of result.rows) {
-            if (!omitSet.has(row.postId)) visibleAdded++;
-          }
           continuation = result.cursor;
-        } while (continuation && visibleAdded < batchTarget);
+        } while (continuation && page.length < batchTarget);
         rows((old) =>
           after
             ? [...new Map([...old, ...page].map((r) => [r.postId, r])).values()]
@@ -168,16 +156,13 @@ export function SavedReferences({
   }, [load]);
 
   const results = useMemo(() => {
-    const omitSet = new Set(omit);
     return records
-      .filter((b) => !omitSet.has(b.postId))
       .map((b) => ({
         ...b,
         categoryId: b.categoryId === UNCATEGORIZED_ID ? null : b.categoryId,
-        source: "manual" as const,
         localOnly: b.previewPolicy !== "public-preview-allowed",
       }));
-  }, [records, omit]);
+  }, [records]);
 
   return (
     <div aria-label="Saved references">
@@ -238,7 +223,7 @@ export function SavedReferences({
       </details>}
       {privacyError && <p role="alert">Could not read or save privacy settings. Check before reloading.</p>}
       {consent && !libraryWide && results.length > 0 && (
-        <p className="widget-help">Use <strong>Open on X</strong> for the full post, profiles, likes, replies and reposts.</p>
+        <p className="widget-help">For the full conversation or more actions, choose <strong>Open on X</strong>.</p>
       )}
       {results.length > 0 && (
         <BookmarkList

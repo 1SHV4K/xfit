@@ -1,28 +1,19 @@
+import { ALL_BOOKMARKS_VIEW, UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { CategoryManagement } from "./categories/CategoryManagement";
-import { NativeRendererDiagnostics, PublicSampleCheck } from "./bookmarks/NativeRendererDiagnostics";
 import { NativeCategorizeButton } from "./bookmarks/NativeCategorizeButton";
-import { isHistoryPage } from "../integration/x/routes";
 import { primaryPermalink } from "../rendering/native-post-identity";
-import {
-  ALL_BOOKMARKS_VIEW,
-  UNCATEGORIZED_ID,
-  type Bookmark,
-  type View,
-  type Operation,
-} from "@xbm/shared";
+import type { Bookmark, View, Operation } from "@xbm/shared";
 import { LibraryCategories } from "./LibraryCategories";
 import { call, useAccount } from "../storage/client";
 import { historyEntryKey } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
-import { useCallback, useEffect, useRef, useMemo, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import { CategoryNavigation } from "./navigation/CategoryNavigation";
 import { SavedReferences } from "./bookmarks/SavedReferences";
 import { useMountedAssignments } from "../rendering/use-mounted-assignments";
 import { discoverRows } from "../rendering/native-row-discovery";
 import { CategoryPicker } from "./popup/CategoryPicker";
-import { observeFixtureSave } from "../integration/x/bookmark-button-adapter";
-import { isDiagEnabled, recordDiag } from "../rendering/phase5-diagnostics";
 
 import { extractPostId, normalizePostUrl } from "../utils/post-url";
 
@@ -35,11 +26,6 @@ type PageProps = {
 // Shared across host/header replacements in this document only.
 let lastLibraryHint: string | undefined;
 export function BookmarkPage(props: PageProps) {
-  if (location.pathname === "/i/history" && location.hash === "#xbm-embed-check")
-    return <PublicSampleCheck />;
-  return <AccountPage {...props} />;
-}
-function AccountPage(props: PageProps) {
   const account = useAccount();
   const [confirmed, setConfirmed] = useState(lastLibraryHint ?? account);
   const [resetSelection, setResetSelection] = useState(false);
@@ -103,15 +89,11 @@ function LibraryPage({
   initialCategory,
   remember,
 }: PageProps & { account: string }) {
-  const historyPage = isHistoryPage(new URL(location.href));
   const [view, setView] = useState<{ data: View }>();
   const [revision, refresh] = useState(0);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
   const [selected, select] = useState<string | null>(initialCategory);
   const libraryReady = !!view;
-  const [nativeEnabled, setNativeEnabled] = useState<boolean | undefined>();
-  const [diagnosticsUnlocked, setDiagnosticsUnlocked] = useState(false);
-  const [preview, setPreview] = useState(false);
   const [picking, setPicking] = useState(false);
   const interacted = useRef(false);
   const [management, setManagement] = useState<"create" | "manage" | null>(
@@ -174,38 +156,6 @@ function LibraryPage({
   const close = useCallback(() => setPicker(null), []);
   useEffect(() => {
     let live = true;
-    const keys = [
-      "phase0.nativeValidation",
-      "integration.diagnostics",
-      "integration.disableNative",
-      "phase5.diag",
-    ];
-    let version = 0;
-    const readPreferences = async () => {
-      const ticket = ++version;
-      try {
-        const value = await browser.storage.local.get(keys);
-        if (!live || ticket !== version) return;
-        const p5 = value["phase5.diag"];
-        const p5Enabled = !!(p5 && typeof p5 === "object" && (p5 as { enabled?: boolean }).enabled);
-        setNativeEnabled(
-          historyPage &&
-            value["phase0.nativeValidation"] !== false &&
-            value["integration.disableNative"] !== true,
-        );
-        setDiagnosticsUnlocked(
-          value["integration.diagnostics"] === true || p5Enabled,
-        );
-      } catch {
-        if (live && ticket === version) setNativeEnabled(false);
-      }
-    };
-    const onPreferences = (changes: Record<string, unknown>, area: string) => {
-      if (area === "local" && keys.some((key) => Object.hasOwn(changes, key)))
-        void readPreferences();
-    };
-    void readPreferences();
-    browser.storage.onChanged.addListener(onPreferences);
     const entry = historyEntryKey();
     if (entry)
       browser.runtime
@@ -219,13 +169,8 @@ function LibraryPage({
         .catch(() =>
           console.debug("[X Bookmark Manager] Return category unavailable"),
         );
-    let stop: (() => void) | undefined;
-    if (import.meta.env.MODE === "fixture")
-      stop = observeFixtureSave((anchor, url) => setPicker({ anchor, url }));
     return () => {
       live = false;
-      browser.storage.onChanged.removeListener(onPreferences);
-      stop?.();
     };
   }, []);
   useEffect(() => {
@@ -302,20 +247,13 @@ function LibraryPage({
       chooseCategory("all");
   }, [selected, view]);
   const mounted = useMountedAssignments(account, view?.data, feed, revision);
-  const categoryId = selected === "all" ? "ai" : (selected ?? UNCATEGORIZED_ID);
-  const matches = useMemo(
-    () =>
-      Object.entries(mounted.map)
-        .filter(([, id]) => id === categoryId)
-        .map(([postId]) => ({ postId })),
-    [mounted.map, categoryId],
-  );
+  const categoryId = selected ?? UNCATEGORIZED_ID;
   const total = view?.data.counts.byCategory[categoryId] ?? 0;
 
   const libraryId = view?.data.libraryId;
   const locate = useCallback(
     (postId: string) => {
-      const find = () => discoverRows(feed, []).find((r) => r.id === postId);
+      const find = () => discoverRows(feed).find((r) => r.id === postId);
       if (!find()) {
         setError("This post is not currently mounted by X.");
         return;
@@ -352,21 +290,7 @@ function LibraryPage({
       setPicker({ url: row.originalUrl, anchor }),
     [],
   );
-  const renderer = useBookmarkRenderer(
-    feed,
-    rowsOnly,
-    libraryReady && nativeEnabled !== undefined
-      ? selected
-      : "all",
-    matches,
-    false,
-    total,
-    selected === "all" ? "all" : categoryName(selected),
-  );
-  const omitIds = useMemo(
-    () => (renderer.native ? renderer.rendered : []),
-    [renderer.native, renderer.rendered],
-  );
+  useBookmarkRenderer(feed, rowsOnly, libraryReady && selected !== "all");
   useEffect(() => {
     if (!picking || !feed) return;
     const choose = (event: MouseEvent) => {
@@ -388,41 +312,13 @@ function LibraryPage({
     return () => feed.removeEventListener("click", choose, true);
   }, [picking, feed, selected]);
   function chooseCategory(id: string | null) {
-    if (isDiagEnabled()) {
-      const targetKey = id === "all" ? "ai" : (id ?? UNCATEGORIZED_ID);
-      recordDiag("category:select", {
-        category: id === "all" ? "all" : categoryName(id),
-        savedCount:
-          id === "all"
-            ? (view?.data.counts.total ?? 0)
-            : (view?.data.counts.byCategory[targetKey] ?? 0),
-      });
-    }
-    setPreview(false);
     interacted.current = true;
     remember(id);
     select(id);
     setPicking(false);
     setPicker(null);
   }
-  useEffect(() => {
-    if (import.meta.env.MODE === "development" && !feed)
-      console.debug("[X Bookmark Manager] Post controls", {
-        context: historyPage ? "history-bookmarks" : "legacy-bookmarks",
-        libraryConfirmed: libraryReady,
-        categories: view?.data.categories.length,
-        localReferences: view?.data.counts.total,
-        discovered: document.querySelectorAll(
-          'main [data-testid="primaryColumn"] article',
-        ).length,
-        eligible: 0,
-        mounted: 0,
-        reason: "waiting for verified feed boundary",
-        observerConnected: false,
-        reconciledAfterConfirmation: false,
-      });
-  }, [feed, libraryReady, view, historyPage]);
-  if (!view || nativeEnabled === undefined)
+  if (!view)
     return (
       <section aria-label="Local bookmarks">
         <p role="status">{error || "Opening local library…"}</p>
@@ -445,7 +341,7 @@ function LibraryPage({
     );
   return (
     <LibraryCategories.Provider value={view.data}>
-      <section aria-label="Local bookmarks" data-feed-mode={renderer.mode}>
+      <section aria-label="Local bookmarks">
         <CategoryNavigation
           manage={setManagement}
           selected={selected}
@@ -458,37 +354,9 @@ function LibraryPage({
             commit={request}
           />
         )}
-        {(diagnosticsUnlocked || import.meta.env.MODE === "development") &&
-          historyPage && (
-            <NativeRendererDiagnostics
-              enabled={nativeEnabled === true}
-              preview={preview}
-              mode={renderer.mode}
-              feed={feed}
-              beforeFiltering={renderer.scan?.beforeFiltering}
-              active={renderer.scan?.summary}
-              previousHidden={renderer.scan?.previousHidden ?? false}
-              total={total}
-              assigned={matches}
-              setEnabled={async (enabled) => {
-                try {
-                  await browser.storage.local.set({
-                    "phase0.nativeValidation": enabled,
-                  });
-                  setDiagnosticsUnlocked(true);
-
-                  setPreview(false);
-                } catch (e) {
-                  setError(String(e));
-                }
-              }}
-            />
-          )}
-
         {feed && libraryReady && (selected === "all") && (
           <NativeCategorizeButton
             key={view.data.libraryId}
-            view={view.data}
             assignments={mounted.map}
             feed={feed}
             choose={(anchor, timestamp, url) => {
@@ -630,7 +498,7 @@ function LibraryPage({
             {selected === null && (
               <small>Posts you saved locally without a category.</small>
             )}
-            {!feed && !preview && (
+            {!feed && (
               <p>
                 X’s native bookmarks remain below this category on this layout.
               </p>
@@ -658,7 +526,6 @@ function LibraryPage({
                 libraryId={view.data.libraryId}
                 categoryId={categoryId}
                 locate={locate}
-                omit={omitIds}
                 remove={removeSaved}
                 move={moveSaved}
               />

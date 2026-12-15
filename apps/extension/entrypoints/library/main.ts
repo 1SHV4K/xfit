@@ -1,5 +1,6 @@
+import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { browser } from "wxt/browser";
-import { UNCATEGORIZED_ID, type Category, type Library } from "@xbm/shared";
+import type { Category, Library } from "@xbm/shared";
 import { legacyKeys } from "../../src/storage/legacy-keys";
 
 const main = document.querySelector("main")!;

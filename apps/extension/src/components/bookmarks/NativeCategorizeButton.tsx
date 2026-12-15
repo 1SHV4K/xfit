@@ -1,12 +1,11 @@
 import { relevantRowMutation } from "../../rendering/native-row-discovery";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { primaryPermalink } from "../../rendering/native-post-identity";
 import { extractPostId } from "../../utils/post-url";
 
 import { PostCategoryControl } from "../categories/PostCategoryControl";
 import css from "../../../entrypoints/content/style.css?inline";
-import type { View } from "@xbm/shared";
 
 type Slot = {
   host: HTMLElement;
@@ -88,21 +87,17 @@ function placement(article: HTMLElement, feed: HTMLElement) {
 export function NativeCategorizeButton({
   feed,
 
-  view,
   assignments,
   choose,
 }: {
   feed: HTMLElement;
 
-  view: View;
   assignments: Record<string, string | null>;
   choose: (anchor: HTMLElement, link: HTMLAnchorElement, url: string) => void;
 }) {
   const [slots, setSlots] = useState<Slot[]>([]);
   const [unsupported, setUnsupported] = useState(false);
 
-  const latestView = useRef(view);
-  latestView.current = view;
   useLayoutEffect(() => {
     const owned = new Map<HTMLElement, Slot>();
     let frame = 0;
@@ -114,16 +109,10 @@ export function NativeCategorizeButton({
       const active = new Set<HTMLElement>();
       let changed = false;
       let unavailable = false;
-      const rejected: Record<string, number> = {};
-      let resolved = 0;
       for (const article of articles) {
         const ref = primaryPermalink(article),
           slot = ref && placement(article, feed);
-        if (ref) resolved++;
         if (!ref || !slot || typeof slot === "string") {
-          const reason =
-            typeof slot === "string" ? slot : "primary timestamp unresolved";
-          rejected[reason] = (rejected[reason] ?? 0) + 1;
           if (article.getClientRects().length) unavailable = true;
           continue;
         }
@@ -164,28 +153,6 @@ export function NativeCategorizeButton({
         }
       for (const host of feed.querySelectorAll("x-bookmark-action"))
         if (!host.shadowRoot) host.remove();
-      if (
-        import.meta.env.MODE === "development" &&
-        (!articles.length || unavailable || changed)
-      )
-        console.debug("[X Bookmark Manager] Post controls", {
-          context:
-            location.pathname === "/i/history"
-              ? "history-bookmarks"
-              : "legacy-bookmarks",
-          libraryConfirmed: true,
-          categories: latestView.current.categories.length,
-          localReferences: latestView.current.counts.total,
-          discovered: articles.length,
-          resolved,
-          eligible: active.size,
-          mounted: owned.size,
-          rejected: articles.length - active.size,
-          reasons: rejected,
-          lifecycle: "observing",
-          observerConnected: true,
-          reconciledAfterConfirmation: true,
-        });
       setUnsupported(unavailable);
       if (changed) setSlots([...owned.values()]);
     }

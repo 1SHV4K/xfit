@@ -105,6 +105,9 @@ export async function checkPreviewQueue(page) {
   await host.getByRole("checkbox", {name:/I confirm/}).check();
   await host.locator("[data-preview=rendered]").first().waitFor();
   const first = await host.locator("iframe").first().elementHandle();
+  assert.deepEqual((await first.getAttribute("sandbox")).split(" ").sort(),
+    ["allow-popups", "allow-same-origin", "allow-scripts"]);
+  assert.equal(await first.getAttribute("referrerpolicy"), "no-referrer");
   await host.locator("li").nth(3).scrollIntoViewIfNeeded();
   await host.locator("li").nth(6).waitFor();
   await host.locator("li").nth(6).scrollIntoViewIfNeeded();

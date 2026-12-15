@@ -1,10 +1,6 @@
-export interface ExperimentalBookmark {
-  postId: string;
-  originalUrl: string;
-  normalizedUrl: string;
-  source: "manual" | "fixture" | "legacy";
+import type { Bookmark } from "@xbm/shared";
+
+export type CategoryBookmark = Pick<Bookmark, "postId" | "originalUrl" | "normalizedUrl" | "title"> & {
   categoryId: string | null;
-  title?: string;
-  localOnly?: boolean;
-  discoveredAt: number;
-}
+  localOnly: boolean;
+};

@@ -18,7 +18,7 @@ const loadingHtml = await readFile(
 );
 const historyHtml = await readFile("tests/fixtures/history-page.html", "utf8");
 const unsupported = await readFile("tests/fixtures/timeline.html", "utf8");
-const mode = process.env.TEST_BUILD ?? "fixture";
+const mode = process.env.TEST_BUILD ?? "production";
 const dir = path.resolve(
   "apps/extension/.output/chrome-mv3" +
     (mode === "production" ? "" : "-" + mode),
@@ -31,12 +31,11 @@ const context = await chromium.launchPersistentContext("", {
   args: [`--disable-extensions-except=${dir}`, `--load-extension=${dir}`],
 });
 try {
-  // Exercise the explicit preview preference across all three builds.
   const worker =
     context.serviceWorkers()[0] ??
     (await context.waitForEvent("serviceworker"));
   await worker.evaluate(() =>
-    chrome.storage.local.set({ "phase0.nativeValidation": false, "phase0.library.v2": [] }),
+    chrome.storage.local.set({ "phase0.library.v2": [] }),
   );
   if (process.env.CHECK_CHROME_UI === "1") {
     const manager = context.pages()[0];
@@ -183,18 +182,7 @@ try {
   assert.equal(await dialog.count(), 0);
   await mock.evaluate((el) => delete el.dataset.fail);
   await mock.click();
-  if (mode === "fixture") {
-    await dialog.getByRole("button", { name: "Startups" }).click();
-    await button("Startups (2)").waitFor();
-    await mock.click();
-    assert.equal(await dialog.count(), 0);
-    await mock.click();
-    await dialog.waitFor();
-    await mock.evaluate((el) => el.remove());
-    await dialog.waitFor({ state: "detached" });
-  } else {
-    assert.equal(await dialog.count(), 0);
-  }
+  assert.equal(await dialog.count(), 0);
   const old = await native.elementHandle();
   await button("AI (4)").click();
   await native.evaluate((el) => {
@@ -223,7 +211,7 @@ try {
   assert.equal(await host.count(), 0);
   await checkHistory(page);
   await checkLoading(page, mode === "dev");
-  await checkRendering(context, page, mode);
+  await checkRendering(context, page);
   await checkReportedLayout(page);
   await checkPreviewQueue(page);
   await checkNavigation(page);

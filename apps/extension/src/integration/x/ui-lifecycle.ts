@@ -6,7 +6,6 @@ import {
   type XPageContext,
 } from "./history-adapter";
 import { diagnostic, diagnosticsEnabled } from "./diagnostics";
-import { bumpDiagCounter, recordDiag } from "../../rendering/phase5-diagnostics";
 
 interface View {
   render(feed: HTMLElement | null, rowsOnly: boolean): void;
@@ -154,7 +153,6 @@ export function trackPage(
   }
 
   function reconcile(reason: string) {
-    bumpDiagCounter("reconciles");
     try {
       const column = findBookmarksPageContainer();
       const next = detectPageContext(url, column);
@@ -300,17 +298,6 @@ export function trackPage(
         }
       }
       if (changed || updated) log("Reconciliation completed", reason);
-      if (changed || updated) {
-        recordDiag("lifecycle:reconcile", {
-          reason,
-          context,
-          rowsOnly,
-          boundaryReason,
-          updated,
-          changed,
-          feedConnected: !!layout.feed?.isConnected,
-        });
-      }
     } catch {
       log("Runtime error", "layout reconciliation");
       clear("runtime error");

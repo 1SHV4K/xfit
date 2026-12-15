@@ -7,3 +7,4 @@ build/
 .DS_Store
 
 /apps/extension/.output/chrome-mv3-panel-test/
+/apps/extension/.output/chrome-mv3-fixture/

@@ -1,11 +1,11 @@
 import { memo, useState, useLayoutEffect, useRef } from "react";
 import type { categoryEmbeds } from "../../rendering/category-embeds";
 import { BookmarkPreview } from "./BookmarkPreview";
-import type { ExperimentalBookmark } from "../../types/bookmark";
+import type { CategoryBookmark } from "../../types/bookmark";
 import { PostCategoryControl } from "../categories/PostCategoryControl";
 
 export type MoveBookmark = (
-  row: ExperimentalBookmark,
+  row: CategoryBookmark,
   anchor: HTMLButtonElement,
 ) => void;
 export const BookmarkLinkCard = memo(function BookmarkLinkCard({
@@ -15,7 +15,7 @@ export const BookmarkLinkCard = memo(function BookmarkLinkCard({
   remove,
   locate,
 }: {
-  row: ExperimentalBookmark;
+  row: CategoryBookmark;
   register: ReturnType<typeof categoryEmbeds> | undefined;
   move: MoveBookmark;
   remove: (id: string) => void;

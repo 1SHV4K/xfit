@@ -302,3 +302,14 @@ section[aria-label="Local bookmarks"] h3 { margin: 8px 0; font-size: 15px; }
 .category-heading button:hover, .manage-row button:enabled:hover { background: var(--hover); }
 .manage-row strong { min-width: 0; flex: 1 1 8rem; overflow-wrap: anywhere; }
 .management { border-color: var(--border); }
+
+.post-actions .original-post {
+  gap: 5px;
+  font-weight: 650;
+  padding-inline: 6px;
+  border-radius: 16px;
+  color: inherit;
+}
+.post-actions .original-post:hover { background: var(--hover); }
+.category-posts li { scroll-margin-block-start: 88px; }
+.category-posts [data-preview] { overflow-anchor: none; }

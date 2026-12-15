@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import type { ExperimentalBookmark } from "../../types/bookmark";
+import type { CategoryBookmark } from "../../types/bookmark";
 import { BookmarkLinkCard, type MoveBookmark } from "./BookmarkLinkCard";
 import {
 
@@ -21,7 +21,7 @@ export function BookmarkList({
   locate,
 }: {
   rich: boolean;
-  rows: ExperimentalBookmark[];
+  rows: CategoryBookmark[];
   hasMore: boolean;
   loadingMore: boolean;
   onNeedMore: () => void;

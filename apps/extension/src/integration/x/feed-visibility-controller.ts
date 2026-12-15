@@ -1,5 +1,3 @@
-import { hideElement } from "../../rendering/native-feed-renderer";
-import { bumpDiagCounter, recordDiag } from "../../rendering/phase5-diagnostics";
 import { selectors } from "./selectors";
 
 function hasChromeOutsideArticles(el: HTMLElement) {
@@ -16,19 +14,13 @@ export class FeedVisibilityController {
   private release?: () => void;
   showCategoryFeed(feed: HTMLElement, rowsOnly: boolean) {
     this.restoreNativeVisibility();
-    bumpDiagCounter("suppressions");
     if (
       !rowsOnly ||
       feed.matches("article") ||
       (feed.matches('[aria-label="Timeline: Bookmarks" i]') &&
         !hasChromeOutsideArticles(feed))
     ) {
-      const restore = hideElement(feed);
-      this.release = () => {
-        restore();
-        recordDiag("suppression:restore", { rowsOnly: false, target: "feed" });
-      };
-      recordDiag("suppression:show", { rowsOnly: false, target: "feed" });
+      this.release = hideElement(feed);
       return;
     }
     const owned = new Map<HTMLElement, () => void>();
@@ -79,22 +71,33 @@ export class FeedVisibilityController {
     const observer = new MutationObserver(sync);
     observer.observe(feed, { childList: true, subtree: true });
     sync();
-    recordDiag("suppression:show", {
-      rowsOnly: true,
-      hiddenTargets: owned.size,
-    });
     this.release = () => {
       observer.disconnect();
-      const restoredCount = owned.size;
       for (const restore of owned.values()) restore();
-      recordDiag("suppression:restore", { rowsOnly: true, restoredCount });
     };
   }
   restoreNativeVisibility() {
     if (this.release) {
-      bumpDiagCounter("restorations");
       this.release();
       this.release = undefined;
     }
   }
+}
+
+function hideElement(el: HTMLElement) {
+  const display = el.style.getPropertyValue("display");
+  const priority = el.style.getPropertyPriority("display");
+  const ownedAttribute = "data-xbm-owned-display";
+  el.setAttribute(ownedAttribute, "");
+  el.style.setProperty("display", "none", "important");
+  return () => {
+    const currentDisplay = el.style.getPropertyValue("display");
+    const currentPriority = el.style.getPropertyPriority("display");
+    el.removeAttribute(ownedAttribute);
+    if (
+      currentDisplay === "none" &&
+      currentPriority === "important"
+    )
+      el.style.setProperty("display", display, priority);
+  };
 }

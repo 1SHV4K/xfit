@@ -1,6 +1,5 @@
 import { z } from "zod";
-export const ALL_BOOKMARKS_VIEW = "__all__";
-export const UNCATEGORIZED_ID = "__uncategorized__";
+export { ALL_BOOKMARKS_VIEW, UNCATEGORIZED_ID } from "./constants";
 export const postId = z.string().regex(/^[1-9]\d{0,19}$/);
 const id = z.string().min(1).max(128);
 const time = z.number().int().nonnegative();

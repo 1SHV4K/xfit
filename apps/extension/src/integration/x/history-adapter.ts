@@ -1,7 +1,6 @@
 import { stickyHeader } from "./navigation-layout";
 import { resolveFeedBoundary } from "./feed-boundary-resolver";
 // Provisional ARIA layouts exercised by the synthetic History fixture.
-import { selectors } from "./selectors";
 import { isBookmarksPage, isHistoryPage } from "./routes";
 
 export type XPageContext =

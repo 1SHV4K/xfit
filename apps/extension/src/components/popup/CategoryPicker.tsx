@@ -1,5 +1,5 @@
+import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useState } from "react";
-import { UNCATEGORIZED_ID } from "@xbm/shared";
 import { usePopupAnchor } from "./PopupAnchor";
 import { useCategories } from "../LibraryCategories";
 import {

@@ -1,5 +1,5 @@
+import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useCategories } from "../LibraryCategories";
-import { UNCATEGORIZED_ID } from "@xbm/shared";
 
 export function CategoryDot({ color }: { color?: string }) {
   return color ? (
