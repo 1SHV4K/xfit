@@ -39,6 +39,21 @@ export default defineBackground(() => {
       ).then(() => respond(true), () => respond(false));
       return true;
     }
+    if (extension && raw?.type === "LOCAL_ACCOUNTS") {
+      init().then(() => db.settings.where("key").startsWith("account.").toArray())
+        .then(rows => respond(Object.fromEntries(rows.map(r => [r.value, r.key.slice(8)]))), () => respond(null));
+      return true;
+    }
+    if (extension && raw?.type === "OPEN_CATEGORY" && typeof raw.libraryId === "string" &&
+        (raw.category === null || typeof raw.category === "string")) {
+      (async () => {
+        const tab = await browser.tabs.create({url:"about:blank", active:false});
+        const key = "launch." + tab.id;
+        await browser.storage.session.set({[key]: {libraryId:raw.libraryId, category:raw.category}});
+        await browser.tabs.update(tab.id!, {url:"https://x.com/i/history", active:true});
+      })().then(() => respond(true), () => respond(false));
+      return true;
+    }
     if (raw?.type === "PING") {
       respond("PONG");
       return;

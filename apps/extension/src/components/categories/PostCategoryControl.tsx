@@ -1,7 +1,8 @@
 import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useCategories } from "../LibraryCategories";
 
-export function CategoryDot({ color }: { color?: string }) {
+export function CategoryDot({ color, icon }: { color?: string; icon?: string }) {
+  if (icon) return <span aria-hidden="true" style={{color, marginInlineEnd: 5}}>{icon}</span>;
   return color ? (
     <span
       aria-hidden="true"
@@ -46,7 +47,7 @@ export function PostCategoryControl({
       }}
     >
       <span aria-hidden="true">{recorded ? "▱" : "+"}</span>
-      <CategoryDot color={category?.color} />
+      <CategoryDot icon={category?.icon} color={category?.color} />
       <span className="post-label">{label}</span>
       {recorded && <span aria-hidden="true">▾</span>}
     </button>

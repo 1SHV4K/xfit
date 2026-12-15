@@ -13,6 +13,8 @@ export type Identity = z.infer<typeof identitySchema>;
 const name = z.string().trim().min(1).max(80);
 const username = z.string().regex(/^[A-Za-z0-9_]{1,15}$/);
 const fields = {
+  icon: z.string().trim().max(24).regex(/^[^\p{Cc}\p{Bidi_Control}]*$/u)
+    .refine(value => !value || Array.from(new Intl.Segmenter().segment(value)).length === 1, "Choose one symbol").optional(),
   color: z
     .string()
     .regex(/^#[0-9a-f]{6}$/i)

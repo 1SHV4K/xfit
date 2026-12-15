@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import type { FeedState } from "../../storage/category-return";
+import { useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import type { CategoryBookmark } from "../../types/bookmark";
 import { BookmarkLinkCard, type MoveBookmark } from "./BookmarkLinkCard";
 import {
@@ -10,7 +11,13 @@ import {
 import { categoryEmbeds } from "../../rendering/category-embeds";
 import { scrollContainer } from "../../integration/x/navigation-layout";
 
+function feedRoot(list: HTMLElement) {
+  const root = list.getRootNode();
+  return scrollContainer(root instanceof ShadowRoot && root.host instanceof HTMLElement ? root.host : list);
+}
+
 export function BookmarkList({
+  restore,
   rich,
   rows,
   hasMore,
@@ -20,6 +27,7 @@ export function BookmarkList({
   remove,
   locate,
 }: {
+  restore?: FeedState;
   rich: boolean;
   rows: CategoryBookmark[];
   hasMore: boolean;
@@ -29,7 +37,7 @@ export function BookmarkList({
   remove: (id: string) => void;
   locate: (id: string) => void;
 }) {
-  const [limit, setLimit] = useState(INITIAL_POST_COUNT);
+  const [limit, setLimit] = useState(restore?.count ?? INITIAL_POST_COUNT);
   const [dark, setDark] = useState<boolean>();
   const register = useMemo(() => rich && dark !== undefined ? categoryEmbeds(dark) : undefined, [rich, dark]);
   const listRef = useRef<HTMLUListElement>(null);
@@ -52,6 +60,30 @@ export function BookmarkList({
       observer.disconnect();
     };
   }, [rich]);
+  useLayoutEffect(() => {
+    const list = listRef.current;
+    if (!list || !restore) return;
+    const anchor = list.children[rowsRef.current.findIndex(r => r.postId === restore.postId)];
+    if (!anchor) return;
+    const root = feedRoot(list) ?? window;
+    const action = anchor.querySelector(".original-post") ?? anchor;
+    const align = () => root.scrollBy({top: action.getBoundingClientRect().top - restore.offset, behavior:"instant"});
+    const observer = new ResizeObserver(align);
+    observer.observe(list);
+    for (const child of list.children) {
+      observer.observe(child);
+      if (child === anchor) break;
+    }
+    const events = ["wheel","touchstart","pointerdown","keydown"];
+    function stop() {
+      observer.disconnect();
+      events.forEach(name => window.removeEventListener(name, stop, true));
+    }
+    events.forEach(name => window.addEventListener(name, stop, true));
+    align();
+    const timeout = window.setTimeout(stop, 10000);
+    return () => { clearTimeout(timeout); stop(); };
+  }, [restore]);
   const sentinelRef = useRef<HTMLButtonElement>(null);
   const rowsRef = useRef(rows);
   rowsRef.current = rows;
@@ -67,7 +99,7 @@ export function BookmarkList({
   useEffect(() => {
     if (!canShowMore || scrolled) return;
     const listEl = listRef.current;
-    const rootEl = listEl ? scrollContainer(listEl) : null;
+    const rootEl = listEl ? feedRoot(listEl) : null;
     const target = rootEl ?? window;
     const onScroll = () => setScrolled(true);
     target.addEventListener("scroll", onScroll, { passive: true, once: true });
@@ -77,7 +109,7 @@ export function BookmarkList({
   useEffect(() => {
     if (!canShowMore || !scrolled) return;
     const listEl = listRef.current;
-    const rootEl = listEl ? scrollContainer(listEl) : null;
+    const rootEl = listEl ? feedRoot(listEl) : null;
     const triggerBatch = () => {
       if (displayedCount < rowsRef.current.length) {
         setLimit((n) => n + POST_BATCH_SIZE);

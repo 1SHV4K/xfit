@@ -120,6 +120,39 @@ try {
   assert.ok(
     await video.evaluate((el) => el.isConnected && el.checkVisibility()),
   );
+  await page.route("https://x.com/example/status/*", r => r.fulfill({contentType:"text/html",body:"Post"}));
+  await button("Research (35)").click();
+  await search.fill("Reference");
+  await page.waitForTimeout(300); // Let the search debounce commit before paging.
+  await host.getByLabel("Sort saved references").selectOption("discovered-oldest");
+  await host.getByText("Reference 1", {exact:true}).waitFor();
+  await host.locator("li").nth(3).scrollIntoViewIfNeeded();
+  await host.locator("li").nth(8).scrollIntoViewIfNeeded();
+  await host.locator("li").nth(14).waitFor();
+  const anchor = host.locator("li").nth(12);
+  await anchor.evaluate(el=>el.scrollIntoView({block:"center"}));
+  const before = (await anchor.boundingBox()).y;
+  await anchor.getByRole("link",{name:"Read full post"}).click();
+  await page.waitForURL("**/status/13");
+  await page.goBack();
+  await host.locator("li").nth(14).waitFor();
+  assert.equal(await search.inputValue(),"Reference");
+  assert.equal(await host.getByLabel("Sort saved references").inputValue(),"discovered-oldest");
+  assert.ok(Math.abs((await anchor.boundingBox()).y-before)<2);
+  const popup = await context.newPage();
+  popup.setDefaultTimeout(4000);
+  await popup.goto(worker.url().replace(/background\.js$/, "popup.html"));
+  await popup.getByText("＋ New").click();
+  await popup.getByLabel("Category name").fill("Ideas");
+  await popup.getByText("💡",{exact:true}).click();
+  await popup.getByRole("button",{name:"Create category"}).click();
+  await host.getByText(/Ideas \(0\)/).first().waitFor();
+  await context.route("https://x.com/i/history", r => r.fulfill({contentType:"text/html",body:html}));
+  const opened = context.waitForEvent("page");
+  await popup.getByRole("button",{name:/Ideas 0/}).click();
+  const launched = await opened;
+  await launched.getByText("Ideas · 0 saved").waitFor({timeout:5000});
+  console.log("PASS post 13 Back, search, order, anchor and popup synchronization");
   assert.equal(previews, 0);
   console.log(
     "PASS membership beyond first page, availability, native video identity, 35 unique historical cards, search scopes, ordering, explicit locate and local-only privacy",

@@ -88,6 +88,7 @@ export function CategoryPicker({
               id: UNCATEGORIZED_ID,
               name: "Keep Uncategorized",
               color: undefined,
+              icon: undefined,
             },
           ]
             .filter((c) => c.name.toLowerCase().includes(search.toLowerCase()))
@@ -101,7 +102,7 @@ export function CategoryPicker({
                   void assign(c.id === UNCATEGORIZED_ID ? null : c.id)
                 }
               >
-                <CategoryDot color={c.color} />
+                <CategoryDot icon={c.icon} color={c.color} />
                 {c.name}
                 {currentCategory === c.id && " ✓"}
               </button>

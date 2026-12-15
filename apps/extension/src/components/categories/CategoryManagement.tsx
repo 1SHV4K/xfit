@@ -7,10 +7,12 @@ import { CategoryDot } from "./PostCategoryControl";
 import type { Operation } from "@xbm/shared";
 
 export function CategoryManagement({
+  overview,
   initial,
   close,
   commit,
 }: {
+  overview?: () => void;
   initial: "create" | "manage";
   close: () => void;
   commit: (op: Operation) => Promise<unknown>;
@@ -88,6 +90,7 @@ export function CategoryManagement({
       {mode === "manage" ? (
         <>
           <button disabled={busy} onClick={async () => {
+            if (overview) return overview();
             const opened = await browser.runtime.sendMessage({
               type: "OPEN_LIBRARIES", account: accountHint(document),
             }).catch(() => false);
@@ -111,7 +114,7 @@ export function CategoryManagement({
               }}
             >
               <strong>
-                <CategoryDot color={c.color} />
+                <CategoryDot icon={c.icon} color={c.color} />
                 {c.name} ({counts.byCategory[c.id] ?? 0})
               </strong>
               <button

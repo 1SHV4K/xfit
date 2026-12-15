@@ -313,3 +313,7 @@ section[aria-label="Local bookmarks"] h3 { margin: 8px 0; font-size: 15px; }
 .post-actions .original-post:hover { background: var(--hover); }
 .category-posts li { scroll-margin-block-start: 88px; }
 .category-posts [data-preview] { overflow-anchor: none; }
+.symbols { min-width:0; border:0; margin:6px 0; padding:0 }
+.symbols button { padding:5px; min-width:32px; font-size:16px }
+.symbols button[aria-pressed=true] { outline:2px solid #1d9bf0 }
+.symbols label { display:block; margin-top:6px }

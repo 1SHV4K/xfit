@@ -50,7 +50,7 @@ export async function checkRendering(context, page) {
   });
   await host.getByRole("button", { name: "AI (4)", exact: true }).click();
   await panel.waitFor({ state: "hidden" });
-  const link = host.getByRole("link", { name: "Open on X" }).first();
+  const link = host.getByRole("link", { name: "Read full post" }).first();
   const href = await link.getAttribute("href");
   assert.equal(page.url(), "https://x.com/i/history");
   assert.equal(context.pages().length, count);

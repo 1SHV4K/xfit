@@ -5,7 +5,7 @@ import { primaryPermalink } from "../rendering/native-post-identity";
 import type { Bookmark, View, Operation } from "@xbm/shared";
 import { LibraryCategories } from "./LibraryCategories";
 import { call, useAccount } from "../storage/client";
-import { historyEntryKey } from "../storage/category-return";
+import { type FeedState, historyEntryKey } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
@@ -92,6 +92,7 @@ function LibraryPage({
   const [view, setView] = useState<{ data: View }>();
   const [revision, refresh] = useState(0);
   const [needsConfirmation, setNeedsConfirmation] = useState(false);
+  const [restore, setRestore] = useState<FeedState>();
   const [selected, select] = useState<string | null>(initialCategory);
   const libraryReady = !!view;
   const [picking, setPicking] = useState(false);
@@ -157,11 +158,16 @@ function LibraryPage({
   useEffect(() => {
     let live = true;
     const entry = historyEntryKey();
-    if (entry)
+    if (entry && view)
       browser.runtime
         .sendMessage({ type: "READ_RETURN", entry, account })
         .then((value) => {
           if (live && !interacted.current && value && "category" in value) {
+            if ((value.libraryId ?? value.feed?.libraryId ?? view.data.libraryId) !== view.data.libraryId) {
+              setError("Switch to the matching X account to open that library.");
+              return;
+            }
+            setRestore(value.feed);
             remember(value.category);
             select(value.category);
           }
@@ -172,7 +178,7 @@ function LibraryPage({
     return () => {
       live = false;
     };
-  }, []);
+  }, [view?.data.libraryId]);
   useEffect(() => {
     let live = true,
       seq = 0;
@@ -312,6 +318,7 @@ function LibraryPage({
     return () => feed.removeEventListener("click", choose, true);
   }, [picking, feed, selected]);
   function chooseCategory(id: string | null) {
+    setRestore(undefined);
     interacted.current = true;
     remember(id);
     select(id);
@@ -522,6 +529,7 @@ function LibraryPage({
             {!total && <p>No bookmarks in {categoryName(selected)} yet.</p>}
             <SavedReferences
                 key={JSON.stringify([view.data.libraryId, selected])}
+                restore={restore}
                 account={account}
                 libraryId={view.data.libraryId}
                 categoryId={categoryId}

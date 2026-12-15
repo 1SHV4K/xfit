@@ -2,6 +2,7 @@ import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "wxt/browser";
 import type { Bookmark, PageQuery } from "@xbm/shared";
+import { FeedSnapshot, type FeedState } from "../../storage/category-return";
 import { call } from "../../storage/client";
 import type { MoveBookmark } from "./BookmarkLinkCard";
 import { BookmarkList } from "./BookmarkList";
@@ -11,6 +12,7 @@ import {
 } from "../../rendering/category-render-queue";
 
 export function SavedReferences({
+  restore,
   account,
   libraryId,
   categoryId,
@@ -18,6 +20,7 @@ export function SavedReferences({
   remove,
   locate,
 }: {
+  restore?: FeedState;
   account: string;
   libraryId: string;
   categoryId: string;
@@ -54,10 +57,10 @@ export function SavedReferences({
       setConsent(false); setPrivacyError(true);
     }
   }
-  const [text, setText] = useState(""),
-    [search, setSearch] = useState("");
-  const [libraryWide, all] = useState(false),
-    [sort, setSort] = useState<PageQuery["sort"]>("discovered-newest");
+  const [text, setText] = useState(restore?.search ?? ""),
+    [search, setSearch] = useState(restore?.search ?? "");
+  const [libraryWide, all] = useState(restore?.libraryWide ?? false),
+    [sort, setSort] = useState<PageQuery["sort"]>(restore?.sort ?? "discovered-newest");
   const [records, rows] = useState<Bookmark[]>([]),
     [cursor, next] = useState<string | null>(null);
   const [busy, loading] = useState(true),
@@ -135,16 +138,19 @@ export function SavedReferences({
     [account, libraryId, categoryId, search, sort, libraryWide],
   );
 
+  const initialScope = useRef(scopeKey);
+  const resume = scopeKey === initialScope.current ? restore : undefined;
   const lastScope = useRef("");
   useLayoutEffect(() => {
     const version = ++generation.current;
     const reset = lastScope.current !== scopeKey;
+    if (reset && lastScope.current) initialScope.current = "";
     lastScope.current = scopeKey;
     if (reset) {
       rows([]);
       next(null);
     }
-    void load(null, version, reset ? INITIAL_POST_COUNT :
+    void load(null, version, reset ? (resume?.count ?? INITIAL_POST_COUNT) :
       Math.max(INITIAL_POST_COUNT, recordsRef.current.length));
     return () => { generation.current++; };
   }, [scopeKey, retry, load]);
@@ -223,10 +229,13 @@ export function SavedReferences({
       </details>}
       {privacyError && <p role="alert">Could not read or save privacy settings. Check before reloading.</p>}
       {consent && !libraryWide && results.length > 0 && (
-        <p className="widget-help">For the full conversation or more actions, choose <strong>Open on X</strong>.</p>
+        <p className="widget-help">For the full conversation or more actions, choose <strong>Read full post</strong>.</p>
       )}
       {results.length > 0 && (
+        <FeedSnapshot.Provider value={{libraryId, category: categoryId === UNCATEGORIZED_ID ? null : categoryId,
+          search, sort, libraryWide, count: records.length}}>
         <BookmarkList
+          restore={resume}
           key={scopeKey}
           rich={consent && !libraryWide}
           rows={results}
@@ -237,6 +246,7 @@ export function SavedReferences({
           remove={remove}
           locate={locate}
         />
+        </FeedSnapshot.Provider>
       )}
       {busy && records.length === 0 && (
         <p role="status">Loading bookmarks…</p>

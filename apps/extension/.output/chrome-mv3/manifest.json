@@ -1,1 +1,1 @@
-{"manifest_version":3,"name":"X Bookmark Manager","version":"0.0.1","permissions":["storage"],"background":{"service_worker":"background.js"},"content_scripts":[{"matches":["https://x.com/*"],"js":["content-scripts/content.js"]}]}
+{"manifest_version":3,"name":"X Bookmark Manager","version":"0.0.1","permissions":["storage"],"background":{"service_worker":"background.js"},"action":{"default_title":"X Bookmark Manager","default_popup":"popup.html"},"content_scripts":[{"matches":["https://x.com/*"],"js":["content-scripts/content.js"]}]}

@@ -120,6 +120,7 @@ export function execute(
           libraryId,
           name: q.name.trim(),
           normalizedName,
+          icon: (q.icon ?? old?.icon) || undefined,
           color:
             q.type === "RENAME_CATEGORY" && q.clearColor
               ? undefined

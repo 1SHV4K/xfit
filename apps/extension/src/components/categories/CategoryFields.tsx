@@ -2,6 +2,7 @@ import { useState } from "react";
 import type { Category } from "@xbm/shared";
 export type CategoryInput = {
   name: string;
+  icon?: string;
   color?: string;
   description?: string;
 };
@@ -31,6 +32,7 @@ export function CategoryFields({
   description?: boolean;
 }) {
   const [name, setName] = useState(initial?.name ?? "");
+  const [icon, setIcon] = useState(initial?.icon ?? "");
   const [color, setColor] = useState(initial?.color ?? "");
   const [notes, setNotes] = useState(initial?.description ?? "");
   return (
@@ -40,6 +42,7 @@ export function CategoryFields({
         if (name.trim() && !busy)
           submit({
             name: name.trim(),
+            icon,
             color: color || undefined,
             description: description ? notes : undefined,
           });
@@ -69,6 +72,15 @@ export function CategoryFields({
           ))}
         </select>
       </label>
+      <fieldset className="symbols">
+        <legend>Icon</legend>
+        {["★","◆","✈","♫","☀","⚑","💼","🎬","📚","🎧","🧠","🏆","🌿","💡","❤️","🔥"].map(symbol =>
+          <button type="button" key={symbol} aria-pressed={icon === symbol}
+            onClick={() => setIcon(icon === symbol ? "" : symbol)}>{symbol}</button>)}
+        <label>Custom emoji or symbol
+          <input maxLength={24} value={icon} placeholder="None" onChange={e => setIcon(e.target.value)} />
+        </label>
+      </fieldset>
       {description && (
         <label>
           Description

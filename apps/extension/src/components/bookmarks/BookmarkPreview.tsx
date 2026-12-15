@@ -1,7 +1,8 @@
 import { normalizePostUrl } from "../../utils/post-url";
 import { accountHint } from "../../integration/x/account-context";
 import { browser } from "wxt/browser";
-import { historyEntryKey } from "../../storage/category-return";
+import { useContext } from "react";
+import { FeedSnapshot, historyEntryKey } from "../../storage/category-return";
 import type { CategoryBookmark } from "../../types/bookmark";
 import { useCategories } from "../LibraryCategories";
 export function BookmarkPreview({
@@ -11,6 +12,7 @@ export function BookmarkPreview({
   row: CategoryBookmark;
   published?: boolean;
 }) {
+  const snapshot = useContext(FeedSnapshot);
   const { categoryName } = useCategories();
   return (
     <>
@@ -23,18 +25,20 @@ export function BookmarkPreview({
         className="original-post"
         href={row.normalizedUrl}
         title="Read the full post, like, reply, repost or visit the profile on X"
-        onClick={(event) => {
+        onClick={async (event) => {
           if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
           event.preventDefault();
           event.stopPropagation();
           const entry = historyEntryKey();
-          if (entry)
-            void browser.runtime
+          if (entry && snapshot)
+            await browser.runtime
               .sendMessage({
                 type: "REMEMBER_RETURN",
                 entry,
                 account: accountHint(document),
-                category: row.categoryId,
+                category: snapshot.category,
+                feed: {...snapshot, postId: row.postId,
+                  offset: event.currentTarget.getBoundingClientRect().top},
               })
               .catch(() =>
                 console.debug(
@@ -46,7 +50,7 @@ export function BookmarkPreview({
         target="_self"
         rel="noreferrer"
       >
-        Open on X <span aria-hidden="true">→</span>
+        Read full post <span aria-hidden="true">→</span>
       </a>
     </>
   );

@@ -14,7 +14,7 @@ import css from "../../../entrypoints/content/style.css?inline";
 import { CategoryDot } from "../categories/PostCategoryControl";
 type Manage = (mode: "create" | "manage") => void;
 type Id = string | null;
-type Option = { id: Id; label: string; color?: string };
+type Option = { id: Id; label: string; icon?: string; color?: string };
 function SwitchPopup({
   manage,
   options,
@@ -69,7 +69,7 @@ function SwitchPopup({
             choose(id);
           }}
         >
-          <CategoryDot color={options.find((o) => o.id === id)?.color} />
+          <CategoryDot icon={options.find(o => o.id === id)?.icon} color={options.find((o) => o.id === id)?.color} />
           {label}
         </CategoryTab>
       ))}
@@ -212,6 +212,7 @@ export function CategoryNavigation({
     { id: "all", label: "All Bookmarks" },
     ...[null, ...categories.map((c) => c.id)].map((id) => ({
       id,
+      icon: categories.find((c) => c.id === id)?.icon,
       color: categories.find((c) => c.id === id)?.color,
       label:
         categoryName(id) +
@@ -235,7 +236,7 @@ export function CategoryNavigation({
               active={id === selected}
               select={() => select(id)}
             >
-              <CategoryDot color={options.find((o) => o.id === id)?.color} />
+              <CategoryDot icon={options.find(o => o.id === id)?.icon} color={options.find((o) => o.id === id)?.color} />
               {label}
             </CategoryTab>
           ))}
@@ -253,6 +254,7 @@ export function CategoryNavigation({
             >
               <span aria-hidden="true">▱ </span>
               <CategoryDot
+                icon={categories.find(c => c.id === selected)?.icon}
                 color={categories.find((c) => c.id === selected)?.color}
               />
               {selected === "all" ? "All Bookmarks" : categoryName(selected)}{" "}
