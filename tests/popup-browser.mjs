@@ -17,6 +17,25 @@ for (const [width,height,scale,zoom,theme] of [
     const page = await context.newPage();
     page.setDefaultTimeout(4000);
     await page.goto(worker.url().replace("background.js","manifest.json"));
+    if (width===800) {
+      const {icons,action} = await worker.evaluate(()=>chrome.runtime.getManifest());
+      assert.deepEqual(action.default_icon,icons);
+      assert.deepEqual(Object.keys(icons),["16","32","48","128"]);
+      for (const [size,file] of Object.entries(icons)) {
+        const dimensions=await page.evaluate(async file=>{
+          const icon=new Image();
+          icon.src=chrome.runtime.getURL(file);
+          await icon.decode();
+          const canvas=document.createElement("canvas");
+          canvas.width=icon.naturalWidth;
+          canvas.height=icon.naturalHeight;
+          const ctx=canvas.getContext("2d");
+          ctx.drawImage(icon,0,0);
+          return [canvas.width,canvas.height,ctx.getImageData(0,0,1,1).data[3]];
+        },file);
+        assert.deepEqual(dimensions,[Number(size),Number(size),0]);
+      }
+    }
     await page.evaluate(async ({zoom,theme})=>{
       await chrome.tabs.setZoom(zoom);
       const send=async message=>{
@@ -58,6 +77,12 @@ for (const [width,height,scale,zoom,theme] of [
       return metrics;
     };
     const box=await check(".row");
+    assert.ok(await page.evaluate(()=>{
+      const w=chrome.extension.getViews({type:"popup"})[0];
+      const brand=w.document.querySelector(".brand");
+      const mark=brand.querySelector('svg[aria-hidden="true"]');
+      return mark && w.getComputedStyle(mark.lastElementChild).fill===w.getComputedStyle(brand).color;
+    }));
     assert.equal(box.dpr,scale);
     assert.ok(Math.abs(box.zoom-zoom)<0.01);
     if(theme!=="auto") assert.equal(box.background,theme==="dark"?"rgb(15, 17, 23)":"rgb(247, 248, 252)");

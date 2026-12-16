@@ -1,3 +1,4 @@
+import { BookmarkLogo } from "../BookmarkLogo";
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useCategories } from "../LibraryCategories";
@@ -225,7 +226,7 @@ export function CategoryNavigation({
     <>
       <div ref={expanded} className="expanded-nav">
         <div className="category-heading">
-          <h2>Categories</h2>
+          <h2><BookmarkLogo size={24}/> Categories</h2>
           <button aria-label="+ Create category" onClick={() => manage("create")}>+ New</button>
           <button aria-label="Manage categories" onClick={() => manage("manage")}>Manage</button>
         </div>
@@ -252,7 +253,7 @@ export function CategoryNavigation({
               aria-expanded={!!anchor}
               onClick={(e) => setAnchor(anchor ? null : e.currentTarget)}
             >
-              <span aria-hidden="true">▱ </span>
+              <BookmarkLogo size={20}/>{" "}
               <CategoryDot
                 icon={categories.find(c => c.id === selected)?.icon}
                 color={categories.find((c) => c.id === selected)?.color}

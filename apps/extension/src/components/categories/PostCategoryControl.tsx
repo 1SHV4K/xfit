@@ -1,3 +1,4 @@
+import { BookmarkLogo } from "../BookmarkLogo";
 import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useCategories } from "../LibraryCategories";
 
@@ -46,7 +47,7 @@ export function PostCategoryControl({
         open(e.currentTarget);
       }}
     >
-      <span aria-hidden="true">{recorded ? "▱" : "+"}</span>
+      {recorded ? <BookmarkLogo size={16}/> : <span aria-hidden="true">+</span>}
       <CategoryDot icon={category?.icon} color={category?.color} />
       <span className="post-label">{label}</span>
       {recorded && <span aria-hidden="true">▾</span>}

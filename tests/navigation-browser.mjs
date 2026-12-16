@@ -41,6 +41,24 @@ export async function checkNavigation(page) {
   const down = () => scroll.evaluate((el) => (el.scrollTop = 850));
   await down();
   await switcher.waitFor();
+  // Keep the OS scheme constant while X switches Default, Dim and Lights Out.
+  for (const [background,color] of [["#fff","#0f1419"],["#15202b","#f7f9f9"],["#000","#e7e9ea"]]) {
+    await page.evaluate(({background,color})=>{
+      Object.assign(document.body.style,{background,color});
+    },{background,color});
+    for (const logo of [host.locator(".category-heading svg"), switcher.locator("svg")]) {
+      assert.ok(await logo.evaluate(svg=>{
+        const ink=getComputedStyle(document.body).color;
+        return svg.getAttribute("aria-hidden")==="true" &&
+          getComputedStyle(svg.firstElementChild).stroke===ink &&
+          getComputedStyle(svg.lastElementChild).fill===ink;
+      }));
+    }
+  }
+  await page.evaluate(()=>{
+    document.body.style.removeProperty("background");
+    document.body.style.removeProperty("color");
+  });
   const tabs = page.getByRole("tablist");
   assert.ok(
     (await switcher.boundingBox()).y >=

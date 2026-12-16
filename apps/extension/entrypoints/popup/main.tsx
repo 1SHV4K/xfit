@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
 import type { Library, Operation, OperationResults, View } from "@xbm/shared";
 import { ALL_BOOKMARKS_VIEW, UNCATEGORIZED_ID } from "@xbm/shared/constants";
+import { BookmarkLogo } from "../../src/components/BookmarkLogo";
 import { LibraryCategories } from "../../src/components/LibraryCategories";
 import { CategoryManagement } from "../../src/components/categories/CategoryManagement";
 import { CategoryDot } from "../../src/components/categories/PostCategoryControl";
@@ -17,7 +18,6 @@ async function query<O extends Operation>(operation: O): Promise<OperationResult
 
 const sections = ["Library", "Backup", "Settings"] as const;
 const paths = {
-  bookmark: "M6 4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v17l-6-4-6 4z",
   Library: "M4 4v16M9 4v16M14 5l6 14",
   Backup: "M12 3v12m-5-5 5 5 5-5M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4",
   Settings: "M3 7h4m4 0h10M3 17h10m4 0h4M7 7a2 2 0 1 0 4 0 2 2 0 1 0-4 0m6 10a2 2 0 1 0 4 0 2 2 0 1 0-4 0",
@@ -81,7 +81,7 @@ function Popup() {
   return <LibraryCategories.Provider value={view}>
     <div className="dashboard" data-theme={info.preferences.appearance}>
     <header>
-      <div className="brand"><span><Icon name="bookmark"/></span>X Bookmarks
+      <div className="brand"><BookmarkLogo size={28}/>X Bookmarks
         <small>{accounts[libraryId] ? "@"+accounts[libraryId] : "Local guest"}</small>
       </div>
       <select aria-label="Active library" value={libraryId} onChange={e => {
