@@ -32,6 +32,7 @@ export const mutates = (type: Operation["type"]) =>
     "REORDER",
     "SAVE",
     "MOVE",
+    "NATIVE_UNSAVE",
     "REMOVE",
     "CREATE_CATEGORY",
     "RENAME_CATEGORY",
@@ -59,6 +60,7 @@ export function execute(
       const affectsCounts = [
         "SAVE",
         "MOVE",
+        "NATIVE_UNSAVE",
         "REMOVE",
         "CREATE_CATEGORY",
         "DELETE_CATEGORY",
@@ -157,8 +159,9 @@ export function execute(
           createdAt: now,
           savedAt: null,
           savedOrder: -1,
-          source: "manual",
           ...old,
+          source: q.native ? old?.source ?? "supported-interaction"
+            : old?.source === "supported-interaction" ? "manual" : old?.source ?? "manual",
           title: q.title ?? old?.title,
           categoryId,
           updatedAt: now,
@@ -259,6 +262,13 @@ export function execute(
           return null;
         case "SAVE": {
           return saveBookmark(q);
+        }
+        case "NATIVE_UNSAVE": {
+          const key: [string, string] = [libraryId, q.postId];
+          const row = await db.bookmarks.get(key);
+          if (row?.source !== "supported-interaction") return false;
+          await db.bookmarks.delete(key);
+          return true;
         }
         case "MOVE":
         case "REMOVE": {

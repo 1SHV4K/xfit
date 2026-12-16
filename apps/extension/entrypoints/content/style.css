@@ -321,3 +321,11 @@ section[aria-label="Local bookmarks"] h3 { margin: 8px 0; font-size: 15px; }
 .category-posts li[data-post] { box-sizing:border-box; display:flex; flex-direction:column }
 .category-posts li[data-post] .post-actions { margin-block-start:auto }
 .category-posts [data-preview]:is([data-preview="loading"],[data-preview="rendered"]) { width:100%; flex:1 0 auto }
+.picker-title { display:flex; align-items:center; justify-content:space-between; gap:12px }
+:host(x-bookmark-picker) { position:fixed; inset:0 auto auto 0; z-index:2147483647; width:0; height:0; font-size:14px }
+:host(x-bookmark-picker) .picker { width:min(290px,calc(100vw - 20px)); box-sizing:border-box; border:1px solid var(--border); border-radius:16px; box-shadow:0 5px 28px #0003; overflow-wrap:anywhere }
+:host(x-bookmark-picker) .assignment { grid-template-columns:minmax(0,1fr); max-height:min(370px,65dvh) }
+:host(x-bookmark-picker) button { border:0; text-align:start; min-height:32px; font-weight:550 }
+:host(x-bookmark-picker) .picker-title button { color:#1d9bf0 }
+:host(x-bookmark-picker) input:not([type=checkbox]) { min-width:0; max-width:100%; box-sizing:border-box }
+:host(x-bookmark-picker) label { font-size:13px }

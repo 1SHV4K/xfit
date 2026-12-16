@@ -1,3 +1,5 @@
+import { watchBookmarks } from "../../src/integration/x/native-bookmark";
+import { showNativePicker } from "../../src/components/popup/NativePicker";
 import { diagnostic } from "../../src/integration/x/diagnostics";
 import { applyShadowStyles } from "../../src/integration/x/theme-adapter";
 import { flushSync } from "react-dom";
@@ -12,6 +14,7 @@ export default defineContentScript({
   matches: ["https://x.com/*"],
   main(ctx) {
     diagnostic("Content script initialized");
+    watchBookmarks(ctx, save => showNativePicker(save, css));
     observeRoute(ctx, (url) =>
       trackPage(url, (host, initialCategory, remember) => {
         const shadow = host.attachShadow({ mode: "open" });

@@ -6,12 +6,12 @@ import {
   shift,
 } from "@floating-ui/dom";
 import { useLayoutEffect, useRef } from "react";
-export function usePopupAnchor(anchor: HTMLElement, close: () => void) {
+export function usePopupAnchor(anchor: HTMLElement, close: () => void, focus = true) {
   const ref = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     const popup = ref.current!;
     let active = true;
-    let needsFocus = true;
+    let needsFocus = focus;
     const update = () => {
       if (!anchor.isConnected) {
         close();
@@ -29,7 +29,7 @@ export function usePopupAnchor(anchor: HTMLElement, close: () => void) {
             visibility: "visible",
           });
         if (active && needsFocus) {
-          popup.querySelector("button")?.focus({ preventScroll: true });
+          (popup.querySelector<HTMLInputElement>('input[type="search"]') ?? popup.querySelector("button"))?.focus({ preventScroll: true });
           needsFocus = false;
         }
       });
@@ -60,7 +60,7 @@ export function usePopupAnchor(anchor: HTMLElement, close: () => void) {
     const escape = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         close();
-        anchor.focus();
+        anchor.focus({preventScroll:true});
       }
     };
     const root = popup.getRootNode();
@@ -75,6 +75,6 @@ export function usePopupAnchor(anchor: HTMLElement, close: () => void) {
       document.removeEventListener("pointerdown", outside, true);
       document.removeEventListener("keydown", escape);
     };
-  }, [anchor, close]);
+  }, [anchor, close, focus]);
   return ref;
 }

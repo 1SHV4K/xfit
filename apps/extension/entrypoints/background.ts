@@ -94,7 +94,7 @@ export default defineBackground(() => {
       if ("libraryId" in q && q.libraryId && q.libraryId !== libraryId)
         throw new StorageError("ACCESS_DENIED", "Library context changed.");
       const data = await execute(db, identity, libraryId, q);
-      if (mutates(q.type)) {
+      if (mutates(q.type) && data !== false) {
         // Invalidation only. Readers reload committed data from IndexedDB.
         await browser.storage.local
           .set({

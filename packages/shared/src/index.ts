@@ -96,6 +96,7 @@ export const operation = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("REORDER"), ...scoped, ids: z.array(id) }),
   z.strictObject({
     type: z.literal("CREATE_AND_ASSIGN"),
+    native: z.literal(true).optional(),
     libraryId: id,
     name,
     ...fields,
@@ -125,6 +126,7 @@ export const operation = z.discriminatedUnion("type", [
   }),
   z.strictObject({
     type: z.literal("SAVE"),
+    native: z.literal(true).optional(),
     ...scoped,
     url: z.string().max(8192),
     categoryId: id.nullable().optional(),
@@ -137,6 +139,7 @@ export const operation = z.discriminatedUnion("type", [
     postId,
     categoryId: id.nullable(),
   }),
+  z.strictObject({ type: z.literal("NATIVE_UNSAVE"), ...scoped, postId }),
   z.strictObject({ type: z.literal("REMOVE"), ...scoped, postId }),
   z.strictObject({type:z.literal("RESTORE_ROWS"), ...scoped, postIds:z.array(postId).max(128)}),
   z.strictObject({ type: z.literal("GET"), ...scoped, postId }),
@@ -185,6 +188,7 @@ export interface OperationResults {
   GET: Bookmark | null;
   SAVE: Bookmark;
   MOVE: null;
+  NATIVE_UNSAVE: boolean;
   REMOVE: null;
   PAGE: { rows: Bookmark[]; cursor: string | null };
 }

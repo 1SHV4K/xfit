@@ -9,11 +9,13 @@ import {
 import { CategoryDot } from "../categories/PostCategoryControl";
 
 export function CategoryPicker({
+  automatic = false,
   anchor,
   currentCategory,
   close,
   choose,
 }: {
+  automatic?: boolean;
   anchor: HTMLElement;
   currentCategory?: string;
   close: () => void;
@@ -65,7 +67,12 @@ export function CategoryPicker({
         ]?.focus();
       }}
     >
-      <strong>Save to category</strong>
+      <div className="picker-title"><strong>Save to category</strong>
+        {automatic && <button disabled={busy} onClick={() => {
+          close();
+          anchor.focus({preventScroll:true});
+        }}>Skip</button>}
+      </div>
       {creating ? (
         <CategoryFields
           label="Create & assign"
@@ -75,9 +82,15 @@ export function CategoryPicker({
         />
       ) : (
         <>
-          {categories.length > 8 && (
+          {(automatic || categories.length > 8) && (
             <input
+              type="search" placeholder="Search categories"
               aria-label="Search categories"
+              onKeyDown={event => {
+                if (event.key !== "ArrowDown") return;
+                event.preventDefault();
+                ref.current?.querySelector<HTMLButtonElement>("button[aria-pressed]")?.focus();
+              }}
               value={search}
               onChange={(e) => filter(e.target.value)}
             />
