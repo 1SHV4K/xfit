@@ -57,12 +57,7 @@ try {
   const video = await first.locator("video").elementHandle();
   await button("Anime (1)").click();
   await button("Move to category · Anime").click();
-  assert.equal(
-    await picker
-      .getByRole("button", { name: "Anime", exact: true, pressed: true })
-      .count(),
-    1,
-  );
+  await picker.getByRole("button", { name: "Anime", exact: true, pressed: true }).waitFor();
   await picker.getByRole("button", { name: "Keep Uncategorized" }).click();
   await host.getByText("No bookmarks in Anime yet.").waitFor();
   await button("Uncategorized (1)").click();

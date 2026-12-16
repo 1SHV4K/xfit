@@ -65,6 +65,7 @@ try {
   await control.click();
   assert.equal(await picker.count(),0);
   await added();
+  await page.getByText("Confirm local library").click();
   await picker.waitFor();
   assert.equal(await picker.count(),1);
   const bounds = await picker.boundingBox(), buttonBounds = await control.boundingBox();
@@ -132,5 +133,18 @@ try {
   await control.click(); await control.click(); await added(); await removed();
   assert.equal(await picker.count(),0);
   assert.equal((await get()).categoryId,cat.id);
+  await popup.getByText("Settings & privacy").click();
+  await popup.getByLabel("Automatic category picker").uncheck();
+  await popup.getByRole("combobox",{name:"Appearance"}).selectOption("dark");
+  await popup.waitForSelector('[data-theme="dark"]');
+  await control.click(); await added();
+  await page.waitForTimeout(300);
+  assert.equal(await picker.count(),0);
+  await control.click(); await removed();
+  await popup.getByLabel("Automatic category picker").check();
+  await popup.waitForSelector('input[type=checkbox]:checked');
+  await control.click(); await added();
+  await picker.waitFor();
+  assert.equal(await page.locator("x-bookmark-picker").getAttribute("data-appearance"),"dark");
   console.log("PASS native signals, menu, rollback, save, change, create, unsave, skip, account and route changes, row recycling, rapid clicks and manual preservation");
 } finally {await context.close()}

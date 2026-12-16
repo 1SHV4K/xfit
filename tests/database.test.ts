@@ -2,7 +2,8 @@ import "fake-indexeddb/auto";
 import { beforeEach, afterEach, expect, it } from "vitest";
 import { Database, failure } from "../apps/extension/src/storage/database";
 import { initialize } from "../apps/extension/src/storage/migration";
-import { bindAccount } from "../apps/extension/src/services/library";
+import { exportBackup, restoreBackup, preferences } from "../apps/extension/src/services/backup";
+import { bindAccount, linkLibrary } from "../apps/extension/src/services/library";
 import { execute } from "../apps/extension/src/services/library-engine";
 import {
   operation,
@@ -444,4 +445,81 @@ it("yields sparse searches between bounded transactions and resumes without losi
   };
   expect(last.rows.map((r) => r.postId)).toEqual(["1100"]);
   expect(last.cursor).toBeNull();
+});
+
+const request = (json:string, target:string|null=null) => ({
+  type:"RESTORE" as const, json, target, preferences:true,
+});
+it("round trips selected libraries without credentials, consent or automatic account links", async () => {
+  await linkLibrary(db,identity,lib,"Alice");
+  await run({type:"CREATE_AND_ASSIGN",libraryId:lib,name:"Learning",icon:"📚",color:"#112233",
+    localOnly:true,title:"private note",url:url("123")+"&token=secret"});
+  const second = await run({type:"CREATE_LIBRARY",name:"Other"}) as {id:string};
+  await db.settings.put({key:"preferences",value:'{"picker":false,"appearance":"dark"}'});
+  const json = await exportBackup(db,identity,[lib,second.id]);
+  expect(json).not.toMatch(/secret|private note|ownerId|installationId|rich\./);
+  await db.settings.delete("preferences");
+  const q = request(json);
+  const {token,summaries} = await restoreBackup(db,identity,q);
+  expect(summaries).toHaveLength(2);
+  expect(await db.libraries.count()).toBe(2);
+  const {changed} = await restoreBackup(db,identity,{...q,confirmation:token});
+  expect(changed).toHaveLength(2);
+  expect(await preferences(db)).toEqual({picker:false,appearance:"dark"});
+  const row = await db.bookmarks.get([changed[0]!, "123"]);
+  expect(row?.previewPolicy).toBe("local-only");
+  expect(await db.categories.get([changed[0]!,row!.categoryId])).toMatchObject({icon:"📚",color:"#112233",name:"Learning"});
+  expect(await bindAccount(db,identity,"alice",false,false)).toBe(lib);
+  await expect(linkLibrary(db,identity,changed[0]!,"alice")).rejects.toThrow();
+  await expect(linkLibrary(db,identity,changed[0]!,"bob")).rejects.toThrow();
+  const repeat = await restoreBackup(db,identity,q);
+  expect(repeat.summaries.every(s=>s.skipped)).toBe(true);
+  expect((await restoreBackup(db,identity,{...q,confirmation:repeat.token})).changed).toEqual([]);
+  expect(await db.libraries.count()).toBe(4);
+});
+it("rejects malformed, mismatched, repeated or dangling records before a write", async () => {
+  await save("123","ai");
+  const json = await exportBackup(db,identity,[lib]);
+  for (const change of [
+    (b:any)=>b.version++, (b:any)=>b.password="wrong",
+    (b:any)=>b.libraries[0].bookmarks[0].postId="124",
+    (b:any)=>b.libraries[0].bookmarks[0].categoryId="absent",
+    (b:any)=>b.libraries[0].bookmarks.push(b.libraries[0].bookmarks[0]),
+    (b:any)=>b.libraries[0].bookmarks[0].normalizedUrl+="?token=secret",
+    (b:any)=>b.libraries[0].categories[1].name=b.libraries[0].categories[0].name.toUpperCase(),
+  ]) {
+    const b=JSON.parse(json); change(b);
+    await expect(restoreBackup(db,identity,request(JSON.stringify(b)))).rejects.toMatchObject({code:"INVALID_BACKUP"});
+  }
+  await expect(restoreBackup(db,identity,request("{"))).rejects.toThrow();
+  expect(await db.libraries.count()).toBe(1);
+});
+it("keeps local assignments, checks stale previews, invalidates counts and prevents cross-account merge",async()=>{
+  await save("123","ai");
+  await save("124","ai");
+  const q=request(await exportBackup(db,identity,[lib]),lib);
+  await run({type:"MOVE",postId:"123",categoryId:null});
+  await run({type:"REMOVE",postId:"124"});
+  const preview=await restoreBackup(db,identity,q);
+  expect(preview.summaries[0]).toMatchObject({duplicates:1,conflicts:1});
+  await save("125");
+  await expect(restoreBackup(db,identity,{...q,confirmation:preview.token})).rejects.toThrow(/changed/);
+  const {token}=await restoreBackup(db,identity,q);
+  expect(await run({type:"COUNTS"})).toMatchObject({total:2});
+  await restoreBackup(db,identity,{...q,confirmation:token});
+  expect(await run({type:"COUNTS"})).toMatchObject({total:3});
+  expect(await db.bookmarks.get([lib,"123"])).toMatchObject({categoryId:unc});
+  await linkLibrary(db,identity,lib,"bob");
+  await expect(restoreBackup(db,identity,q)).rejects.toThrow(/account/);
+});
+it("rolls back libraries, categories, receipts and preferences on interrupted writes",async()=>{
+  await save("123","ai");
+  const q=request(await exportBackup(db,identity,[lib]));
+  const {token}=await restoreBackup(db,identity,q);
+  db.bookmarks.hook("creating",()=>{throw Error("Interrupted");});
+  await expect(restoreBackup(db,identity,{...q,confirmation:token})).rejects.toThrow();
+  expect(await db.libraries.count()).toBe(1);
+  expect(await db.categories.count()).toBe(3);
+  expect(await db.settings.count()).toBe(0);
+  expect(await db.bookmarks.count()).toBe(1);
 });

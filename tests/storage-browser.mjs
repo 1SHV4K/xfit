@@ -132,6 +132,43 @@ try {
   await b.getByText("Sign in to X to use your local library.").waitFor();
   assert.equal(await b.getByRole("button", { name: "AI (0)" }).count(), 0);
   const lib = await send({ type: "ACTIVE" });
+  const popup = await ctx.newPage();
+  popup.setDefaultTimeout(5000);
+  await popup.goto(origin+"/popup.html#backup");
+  await popup.getByText("Settings & privacy").click();
+  const guest = await popup.getByText(/^Guest · /).innerText();
+  await popup.getByRole("combobox",{name:"Appearance"}).selectOption("dark");
+  await a.locator('x-bookmark-library[data-appearance="dark"]').waitFor();
+  await b.locator('x-bookmark-library[data-appearance="dark"]').waitFor();
+  const downloading = popup.waitForEvent("download");
+  await popup.getByText("Download JSON").click();
+  const file = await (await downloading).path();
+  const data = JSON.parse(await readFile(file,"utf8"));
+  assert.equal(data.libraries.length,1);
+  assert.equal(data.libraries[0].bookmarks[0].categoryId,"programming");
+  await popup.getByLabel("Backup file").setInputFiles(file);
+  await popup.getByText("Preview backup").click();
+  await popup.getByText("Confirm restore").waitFor();
+  assert.equal((await send({type:"LIBRARIES"})).length,2);
+  await popup.getByText("Confirm restore").click();
+  await popup.getByText(/Libraries written: 1/).waitFor();
+  await popup.getByText("Preview backup").click();
+  await popup.getByText(/Already restored/).waitFor();
+  assert.equal((await send({type:"LIBRARIES"})).length,3);
+  await popup.getByLabel("Library name").fill("Offline");
+  await popup.getByText("Create library",{exact:true}).click();
+  await popup.getByText("Local guest",{exact:true}).waitFor();
+  await popup.getByLabel("Library name").fill("Offline reading");
+  await popup.getByText("Rename",{exact:true}).click();
+  await popup.locator("header option:checked").filter({hasText:"Offline reading"}).waitFor({state:"attached"});
+  await popup.getByLabel("X handle").fill("bookworm");
+  popup.once("dialog",dialog=>dialog.accept());
+  await popup.getByText("Link this library").click();
+  await popup.getByText("Linked to @bookworm").waitFor();
+  await popup.goto(origin+"/library.html");
+  await popup.getByText(/0 distinct post IDs absent/).waitFor();
+  await popup.getByText(/Offline reading .*@bookworm/).waitFor();
+  await popup.close();
   const cdp = await ctx.newCDPSession(api);
   const versionStatus = (status) =>
     new Promise((resolve, reject) => {
@@ -294,7 +331,13 @@ try {
     }),
   );
   assert.equal(result.data.byCategory.programming, 1);
-  console.log("PASS browser restart persistence");
+  await reopened.goto(origin+"/popup.html");
+  await reopened.getByText("Settings & privacy").click();
+  await reopened.getByText("Linked to @bookworm").waitFor({timeout:5000});
+  assert.equal(await reopened.getByLabel("Library name").inputValue(),"Offline reading");
+  assert.equal(await reopened.getByRole("combobox",{name:"Appearance"}).inputValue(),"dark");
+  assert.equal(await reopened.getByText(/^Guest · /).innerText(),guest);
+  console.log("PASS backup download, preview, restore, duplicate check, settings sync, guest and linked selection after browser restart");
 } finally {
   await ctx.close();
   await rm(profile, { recursive: true, force: true });

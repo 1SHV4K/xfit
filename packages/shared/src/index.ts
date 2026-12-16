@@ -10,7 +10,7 @@ export const identitySchema = z.object({
   defaultLibraryId: z.uuid(),
 });
 export type Identity = z.infer<typeof identitySchema>;
-const name = z.string().trim().min(1).max(80);
+const name = z.string().trim().min(1).max(80).regex(/^[^\p{Cc}\p{Bidi_Control}]+$/u);
 const username = z.string().regex(/^[A-Za-z0-9_]{1,15}$/);
 const fields = {
   icon: z.string().trim().max(24).regex(/^[^\p{Cc}\p{Bidi_Control}]*$/u)
@@ -78,13 +78,11 @@ export const operation = z.discriminatedUnion("type", [
   z.strictObject({
     type: z.literal("CREATE_LIBRARY"),
     name,
-    xUsername: username.optional(),
   }),
   z.strictObject({
     type: z.literal("UPDATE_LIBRARY"),
     libraryId: id,
     name,
-    xUsername: username.optional(),
   }),
   z.strictObject({ type: z.literal("ACTIVE"), ...scoped }),
   z.strictObject({ type: z.literal("CATEGORIES"), ...scoped }),
@@ -192,3 +190,35 @@ export interface OperationResults {
   REMOVE: null;
   PAGE: { rows: Bookmark[]; cursor: string | null };
 }
+
+export const preferencesSchema = z.strictObject({
+  picker: z.boolean(),
+  appearance: z.enum(["auto", "light", "dark"]),
+});
+export type Preferences = z.infer<typeof preferencesSchema>;
+const backupId = z.string().regex(/^[a-z0-9_-]{1,128}$/i);
+const backupLibrary = librarySchema.omit({ownerId:true, xUsername:true}).extend({
+  id: z.uuid(),
+  account: username.nullable(),
+  categories: z.array(categorySchema.omit({libraryId:true, normalizedName:true})
+    .extend({id:backupId}).strict()).max(10000),
+  bookmarks: z.array(bookmarkSchema.omit({
+    libraryId:true, originalUrl:true, title:true, source:true,
+  }).extend({categoryId:backupId, normalizedUrl:z.string().max(100), savedOrder:z.int()}).strict()).max(100000),
+}).strict();
+export const backupSchema = z.strictObject({
+  format:z.literal("x-bookmark-manager"),
+  version:z.literal(1),
+  libraries:z.array(backupLibrary).min(1).max(256),
+  preferences:preferencesSchema,
+});
+export type Backup = z.infer<typeof backupSchema>;
+export const localCommand = z.discriminatedUnion("type", [
+  z.strictObject({type:z.literal("LOCAL_INFO")}),
+  z.strictObject({type:z.literal("SET_PREFERENCES"), preferences:preferencesSchema}),
+  z.strictObject({type:z.literal("LINK_LIBRARY"), libraryId:z.uuid(), account:username, confirm:z.literal(true)}),
+  z.strictObject({type:z.literal("EXPORT"), ids:z.array(z.uuid()).min(1).max(256)}),
+  z.strictObject({type:z.literal("RESTORE"), json:z.string().max(16000000), target:z.uuid().nullable(),
+    preferences:z.boolean(), confirmation:z.string().length(64).optional()}),
+]);
+export type LocalCommand = z.infer<typeof localCommand>;

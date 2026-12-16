@@ -329,3 +329,5 @@ section[aria-label="Local bookmarks"] h3 { margin: 8px 0; font-size: 15px; }
 :host(x-bookmark-picker) .picker-title button { color:#1d9bf0 }
 :host(x-bookmark-picker) input:not([type=checkbox]) { min-width:0; max-width:100%; box-sizing:border-box }
 :host(x-bookmark-picker) label { font-size:13px }
+:host([data-appearance=light]) { color-scheme: light; color: #0f1419; background: #fff }
+:host([data-appearance=dark]) { color-scheme: dark; color: #e7e9ea; background: #000; --surface: #000 }

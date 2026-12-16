@@ -51,7 +51,7 @@ export function BookmarkList({
     const observer = new MutationObserver(sync);
     const host = (list.getRootNode() as ShadowRoot).host;
     for (let n: Element | null = host; n; n = n.parentElement)
-      observer.observe(n, {attributeFilter: ["class", "style", "data-theme"]});
+      observer.observe(n, {attributeFilter: ["class", "style", "data-theme", "data-appearance"]});
     const scheme = matchMedia("(prefers-color-scheme: dark)");
     scheme.addEventListener("change", sync);
     sync();

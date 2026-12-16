@@ -18,7 +18,8 @@ import { normalizePostUrl, extractPostId } from "../utils/post-url";
 import { Database, StorageError } from "../storage/database";
 import { accessible, createLibrary } from "./library";
 const countCaches = new WeakMap<Database, Map<string, Counts>>();
-const reserved = new Set([
+export function invalidateCounts(db: Database) { countCaches.delete(db); }
+export const reserved = new Set([
   "all",
   "all bookmarks",
   "uncategorized",
@@ -219,11 +220,10 @@ export function execute(
             .equals(identity.ownerId)
             .toArray();
         case "CREATE_LIBRARY":
-          return createLibrary(db, identity, q.name, q.xUsername);
+          return createLibrary(db, identity, q.name);
         case "UPDATE_LIBRARY":
           await db.libraries.update(libraryId, {
             name: q.name,
-            xUsername: q.xUsername,
             updatedAt: now,
           });
           return db.libraries.get(libraryId);

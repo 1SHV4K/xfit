@@ -1,9 +1,10 @@
 import { browser } from "wxt/browser";
-import { envelope, type Identity } from "@xbm/shared";
+import { envelope, localCommand, type Identity } from "@xbm/shared";
 import { Database, StorageError, failure } from "../src/storage/database";
 import { initialize, legacyKeys } from "../src/storage/migration";
 import { execute, mutates } from "../src/services/library-engine";
-import { bindAccount } from "../src/services/library";
+import { exportBackup, preferences, restoreBackup } from "../src/services/backup";
+import { bindAccount, linkLibrary } from "../src/services/library";
 import { categoryReturn } from "../src/storage/category-return";
 import { validMessage } from "../src/storage/messages";
 
@@ -39,10 +40,48 @@ export default defineBackground(() => {
       ).then(() => respond(true), () => respond(false));
       return true;
     }
-    if (extension && raw?.type === "LOCAL_ACCOUNTS") {
-      init().then(() => db.settings.where("key").startsWith("account.").toArray())
-        .then(rows => respond(Object.fromEntries(rows.map(r => [r.value, r.key.slice(8)]))), () => respond(null));
+    if (raw?.type === "READ_PREFERENCES") {
+      init().then(() => preferences(db)).then(respond, () => respond(null));
       return true;
+    }
+    if (extension && raw?.type !== "DATABASE" && raw?.type !== "PING") {
+      const command = localCommand.safeParse(raw);
+      if (command.success) {
+        const q = command.data;
+        (async () => {
+          const identity = await init();
+          const signal:Record<string,string> = {};
+          const changed = (id:string) => { signal["library.changed."+id] = crypto.randomUUID(); };
+          let result;
+          switch (q.type) {
+            case "LOCAL_INFO": {
+              const rows = await db.settings.where("key").startsWith("account.").toArray();
+              return {guest:identity.ownerId.slice(0,8), preferences:await preferences(db),
+                accounts:Object.fromEntries(rows.map(r => [r.value,r.key.slice(8)]))};
+            }
+            case "EXPORT": return exportBackup(db,identity,q.ids);
+            case "SET_PREFERENCES":
+              await db.settings.put({key:"preferences",value:JSON.stringify(q.preferences)});
+              signal.preferencesChanged = crypto.randomUUID();
+              break;
+            case "LINK_LIBRARY":
+              await linkLibrary(db,identity,q.libraryId,q.account);
+              changed(q.libraryId);
+              break;
+            case "RESTORE":
+              result = await restoreBackup(db,identity,q);
+              if (q.confirmation) {
+                result.changed.forEach(changed);
+                if (q.preferences) signal.preferencesChanged = crypto.randomUUID();
+              }
+              break;
+          }
+          if (Object.keys(signal).length)
+            await browser.storage.local.set(signal).catch(() => console.warn("Local change notification unavailable"));
+          return result;
+        })().then(data => respond({ok:true,data}), e => respond({ok:false,error:failure(e)}));
+        return true;
+      }
     }
     if (extension && raw?.type === "OPEN_CATEGORY" && typeof raw.libraryId === "string" &&
         (raw.category === null || typeof raw.category === "string")) {

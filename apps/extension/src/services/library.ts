@@ -1,3 +1,4 @@
+import { categories as defaults } from "../types/category";
 import type { Identity, Library } from "@xbm/shared";
 import { Database, StorageError } from "../storage/database";
 export async function accessible(db: Database, identity: Identity, id: string) {
@@ -47,14 +48,23 @@ export async function bindAccount(
     db.settings,
     db.libraries,
     db.bookmarks,
+    db.categories,
     async () => {
       const binding = await db.settings.get(key);
       if (binding) return (await accessible(db, identity, binding.value)).id;
-      const claimed = await db.settings.get("default.bound");
+      const original = await accessible(db, identity, identity.defaultLibraryId);
+      const claimed = await db.settings.get("default.bound") ||
+        (original.xUsername && original.xUsername.toLowerCase() !== account.toLowerCase()) ||
+        (await db.settings.where("key").startsWith("account.").toArray())
+          .some(row => row.value === original.id);
+      const rows = await db.categories.where("libraryId").equals(original.id).toArray();
+      const customized = original.updatedAt !== original.createdAt || (rows.length > 0 && rows.length !== defaults.length) ||
+        rows.some(row => row.updatedAt !== original.createdAt ||
+          !defaults.some(c => c.id === row.id && c.name === row.name));
       if (
         !confirm &&
         !fixture &&
-        (claimed ||
+        (claimed || customized ||
           (await db.bookmarks
             .where("libraryId")
             .equals(identity.defaultLibraryId)
@@ -76,4 +86,19 @@ export async function bindAccount(
       return id;
     },
   );
+}
+
+export async function linkLibrary(db: Database, identity: Identity, id: string, account: string) {
+  const handle = account.toLowerCase();
+  return db.transaction("rw", db.settings, db.libraries, async () => {
+    const library = await accessible(db, identity, id);
+    const bindings = await db.settings.where("key").startsWith("account.").toArray();
+    if (bindings.some(row => row.key === "account."+handle || row.value === id) ||
+        (library.xUsername && library.xUsername.toLowerCase() !== handle))
+      throw new StorageError("ACCOUNT_CONFLICT", "This account or library already has a different association.");
+    await db.settings.add({key:"account."+handle, value:id});
+    if (id === identity.defaultLibraryId)
+      await db.settings.put({key:"default.bound", value:"yes"});
+    await db.libraries.update(id, {xUsername:handle, updatedAt:Date.now()});
+  });
 }
