@@ -135,11 +135,12 @@ try {
   const popup = await ctx.newPage();
   popup.setDefaultTimeout(5000);
   await popup.goto(origin+"/popup.html#backup");
-  await popup.getByText("Settings & privacy").click();
+  await popup.getByRole("button",{name:"Settings"}).click();
   const guest = await popup.getByText(/^Guest · /).innerText();
   await popup.getByRole("combobox",{name:"Appearance"}).selectOption("dark");
   await a.locator('x-bookmark-library[data-appearance="dark"]').waitFor();
   await b.locator('x-bookmark-library[data-appearance="dark"]').waitFor();
+  await popup.getByRole("button",{name:"Backup"}).click();
   const downloading = popup.waitForEvent("download");
   await popup.getByText("Download JSON").click();
   const file = await (await downloading).path();
@@ -155,6 +156,7 @@ try {
   await popup.getByText("Preview backup").click();
   await popup.getByText(/Already restored/).waitFor();
   assert.equal((await send({type:"LIBRARIES"})).length,3);
+  await popup.getByRole("button",{name:"Settings"}).click();
   await popup.getByLabel("Library name").fill("Offline");
   await popup.getByText("Create library",{exact:true}).click();
   await popup.getByText("Local guest",{exact:true}).waitFor();
@@ -332,7 +334,7 @@ try {
   );
   assert.equal(result.data.byCategory.programming, 1);
   await reopened.goto(origin+"/popup.html");
-  await reopened.getByText("Settings & privacy").click();
+  await reopened.getByRole("button",{name:"Settings"}).click();
   await reopened.getByText("Linked to @bookworm").waitFor({timeout:5000});
   assert.equal(await reopened.getByLabel("Library name").inputValue(),"Offline reading");
   assert.equal(await reopened.getByRole("combobox",{name:"Appearance"}).inputValue(),"dark");

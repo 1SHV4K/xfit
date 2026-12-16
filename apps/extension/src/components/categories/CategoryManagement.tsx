@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 import { accountHint } from "../../integration/x/account-context";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useCategories } from "../LibraryCategories";
 import { CategoryFields, type CategoryInput } from "./CategoryFields";
 import { CategoryDot } from "./PostCategoryControl";
@@ -8,26 +8,28 @@ import type { Operation } from "@xbm/shared";
 
 export function CategoryManagement({
   overview,
+  editing,
   initial,
   close,
   commit,
 }: {
   overview?: () => void;
+  editing?: string;
   initial: "create" | "manage";
   close: () => void;
   commit: (op: Operation) => Promise<unknown>;
 }) {
   const { categories, counts } = useCategories();
   const [mode, setMode] = useState<"manage" | "create" | "edit" | "delete">(
-    initial,
+    editing ? "edit" : initial,
   );
-  const [id, select] = useState(""),
+  const [id, select] = useState(editing ?? ""),
     [busy, pending] = useState(false),
     [error, fail] = useState("");
   const ref = useRef<HTMLDialogElement>(null),
     drag = useRef("");
   const category = categories.find((c) => c.id === id);
-  useEffect(() => {
+  useLayoutEffect(() => {
     const dialog = ref.current!;
     dialog.showModal();
     return () => dialog.close();
@@ -44,7 +46,7 @@ export function CategoryManagement({
     fail("");
     try {
       await commit(op);
-      if (finish && initial === "create") close();
+      if (finish && (editing || initial === "create")) close();
       else setMode("manage");
     } catch (e) {
       fail(e instanceof Error ? e.message : String(e));
@@ -178,7 +180,7 @@ export function CategoryManagement({
           description
           busy={busy}
           submit={submit}
-          cancel={() => (initial === "create" ? close() : setMode("manage"))}
+          cancel={() => (editing || initial === "create" ? close() : setMode("manage"))}
         />
       )}
       {error && <p role="alert">{error}</p>}

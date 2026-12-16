@@ -133,7 +133,7 @@ try {
   await control.click(); await control.click(); await added(); await removed();
   assert.equal(await picker.count(),0);
   assert.equal((await get()).categoryId,cat.id);
-  await popup.getByText("Settings & privacy").click();
+  await popup.getByRole("button",{name:"Settings"}).click();
   await popup.getByLabel("Automatic category picker").uncheck();
   await popup.getByRole("combobox",{name:"Appearance"}).selectOption("dark");
   await popup.waitForSelector('[data-theme="dark"]');
@@ -142,7 +142,7 @@ try {
   assert.equal(await picker.count(),0);
   await control.click(); await removed();
   await popup.getByLabel("Automatic category picker").check();
-  await popup.waitForSelector('input[type=checkbox]:checked');
+  await popup.getByRole("checkbox",{name:"Automatic category picker",checked:true}).waitFor();
   await control.click(); await added();
   await picker.waitFor();
   assert.equal(await page.locator("x-bookmark-picker").getAttribute("data-appearance"),"dark");
