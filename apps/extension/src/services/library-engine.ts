@@ -171,10 +171,12 @@ export function execute(
         return row;
       }
       switch (q.type) {
+        case "RESTORE_ROWS":
         case "ASSIGNMENTS": {
           const records = await db.bookmarks.bulkGet(
             q.postIds.map((id) => [libraryId, id]),
           );
+          if (q.type === "RESTORE_ROWS") return records.filter((r): r is Bookmark => !!r);
           return Object.fromEntries(
             records.flatMap((row) =>
               row ? [[row.postId, row.categoryId]] : [],

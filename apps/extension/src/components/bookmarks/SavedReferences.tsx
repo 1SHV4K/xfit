@@ -89,13 +89,25 @@ export function SavedReferences({
   }, [libraryId]);
 
   const load = useCallback(
-    async (after: string | null, version: number, batchTarget: number) => {
+    async (after: string | null, version: number, batchTarget: number, saved?: FeedState) => {
       inFlight.current = true;
       loading(true);
       fail("");
       try {
         let continuation = after;
         const page: Bookmark[] = [];
+        if (saved) {
+          for (let i=0; i<saved.ids.length; i+=128) {
+            const chunk = await call(account, {type:"RESTORE_ROWS", libraryId, postIds:saved.ids.slice(i,i+128)});
+            if (version !== generation.current) return;
+            page.push(...chunk.filter(row => libraryWide || row.categoryId === categoryId));
+          }
+          if (page.length) {
+            rows(page);
+            next(saved.cursor);
+            return;
+          }
+        }
         do {
           const result = await call(account, {
             type: "PAGE",
@@ -150,8 +162,8 @@ export function SavedReferences({
       rows([]);
       next(null);
     }
-    void load(null, version, reset ? (resume?.count ?? INITIAL_POST_COUNT) :
-      Math.max(INITIAL_POST_COUNT, recordsRef.current.length));
+    void load(null, version, reset ? (resume?.ids.length ?? INITIAL_POST_COUNT) :
+      Math.max(INITIAL_POST_COUNT, recordsRef.current.length), reset ? resume : undefined);
     return () => { generation.current++; };
   }, [scopeKey, retry, load]);
 
@@ -229,11 +241,11 @@ export function SavedReferences({
       </details>}
       {privacyError && <p role="alert">Could not read or save privacy settings. Check before reloading.</p>}
       {consent && !libraryWide && results.length > 0 && (
-        <p className="widget-help">For the full conversation or more actions, choose <strong>Read full post</strong>.</p>
+        <p className="widget-help">For expanded text and social actions, use <strong>Read full post</strong>.</p>
       )}
       {results.length > 0 && (
         <FeedSnapshot.Provider value={{libraryId, category: categoryId === UNCATEGORIZED_ID ? null : categoryId,
-          search, sort, libraryWide, count: records.length}}>
+          search, sort, libraryWide, ids: records.map(r => r.postId), cursor}}>
         <BookmarkList
           restore={resume}
           key={scopeKey}

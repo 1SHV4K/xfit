@@ -1,3 +1,4 @@
+import { forgetReturn } from "../../storage/category-return";
 import { scrollContainer } from "./navigation-layout";
 import { findAnchors, findBookmarksPageContainer } from "./page-adapter";
 import {
@@ -169,7 +170,7 @@ export function trackPage(
         log("Context changed", reason);
         if (context === "unknown") log("Active tab ambiguous", reason);
       }
-      if (context === "history-likes") category = "all";
+      if (context === "history-likes") { category = "all"; forgetReturn(); }
       for (const copy of column?.querySelectorAll(ownedHost) ?? []) {
         if (copy !== current?.host) copy.remove();
       }

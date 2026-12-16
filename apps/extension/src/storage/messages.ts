@@ -12,7 +12,10 @@ export function validMessage(value: unknown): value is ReturnMessage {
     if (!f || typeof f.libraryId !== "string" || typeof f.search !== "string" ||
         f.search.length > 256 || typeof f.libraryWide !== "boolean" ||
         typeof f.postId !== "string" || !/^[1-9]\d{0,19}$/.test(f.postId) ||
-        !Number.isFinite(f.offset) || !Number.isSafeInteger(f.count) || !f.count || f.count < 1 ||
+        !Number.isFinite(f.offset) || !Array.isArray(f.ids) || !f.ids.includes(f.postId) ||
+        !f.heights || !f.ids.every(id => typeof id === "string" && /^[1-9]\d{0,19}$/.test(id) &&
+          Number.isFinite(f.heights?.[id])) ||
+        !(f.cursor === null || typeof f.cursor === "string" && f.cursor.length <= 1024) ||
         !["discovered-newest","discovered-oldest","saved-newest","saved-oldest"].includes(f.sort ?? "")) return false;
   }
   return (

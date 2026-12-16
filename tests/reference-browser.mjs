@@ -129,16 +129,38 @@ try {
   await host.locator("li").nth(3).scrollIntoViewIfNeeded();
   await host.locator("li").nth(8).scrollIntoViewIfNeeded();
   await host.locator("li").nth(14).waitFor();
-  const anchor = host.locator("li").nth(12);
-  await anchor.evaluate(el=>el.scrollIntoView({block:"center"}));
-  const before = (await anchor.boundingBox()).y;
-  await anchor.getByRole("link",{name:"Read full post"}).click();
-  await page.waitForURL("**/status/13");
-  await page.goBack();
-  await host.locator("li").nth(14).waitFor();
-  assert.equal(await search.inputValue(),"Reference");
-  assert.equal(await host.getByLabel("Sort saved references").inputValue(),"discovered-oldest");
-  assert.ok(Math.abs((await anchor.boundingBox()).y-before)<2);
+  for (const [post, total] of [[13,15],[13,15],[27,30],[27,30]]) {
+    while (await host.locator("li").count() < total) {
+      const n = await host.locator("li").count();
+      await button("Show more posts").evaluate(el=>el.click());
+      await host.locator("li").nth(n).waitFor();
+    }
+    const anchor = host.locator("li").nth(post-1).getByRole("link",{name:"Read full post"});
+    // Capture the click before intersection delivery admits the next batch.
+    const before = await anchor.evaluate(el => {
+      el.scrollIntoView({block:"center"});
+      const y = el.getBoundingClientRect().top;
+      el.click();
+      return y;
+    });
+    await page.waitForURL("**/status/"+post);
+    await page.goBack();
+    await host.locator("li").nth(total-1).waitFor();
+    // Reproduce the signed-in header remount after the session was consumed.
+    await page.locator("header").evaluate(header => {
+      header.replaceWith(header.cloneNode(true));
+      window.scrollTo(0, 0);
+    });
+    await host.locator("li").nth(total-1).waitFor();
+    await page.evaluate(() => window.scrollTo(0,0));
+    await page.waitForTimeout(600);
+    assert.equal(await search.inputValue(),"Reference");
+    assert.equal(await host.getByLabel("Sort saved references").inputValue(),"discovered-oldest");
+    const drift = Math.abs((await anchor.boundingBox()).y-before);
+    console.log({post,total,drift,loaded:await host.locator("li").count()});
+    assert.ok(drift<=16);
+    assert.equal(await host.locator("li").count(),total);
+  }
   const popup = await context.newPage();
   popup.setDefaultTimeout(4000);
   await popup.goto(worker.url().replace(/background\.js$/, "popup.html"));

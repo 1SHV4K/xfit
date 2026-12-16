@@ -30,6 +30,10 @@ export function BookmarkPreview({
           event.preventDefault();
           event.stopPropagation();
           const entry = historyEntryKey();
+          const cards = event.currentTarget.closest("ul")?.children ?? [];
+          const heights = Object.fromEntries(Array.from(cards, card => [
+            card.getAttribute("data-post"), card.getBoundingClientRect().height,
+          ]));
           if (entry && snapshot)
             await browser.runtime
               .sendMessage({
@@ -37,7 +41,7 @@ export function BookmarkPreview({
                 entry,
                 account: accountHint(document),
                 category: snapshot.category,
-                feed: {...snapshot, postId: row.postId,
+                feed: {...snapshot, heights, postId: row.postId,
                   offset: event.currentTarget.getBoundingClientRect().top},
               })
               .catch(() =>

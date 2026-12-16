@@ -1,96 +1,70 @@
 import { mountIsolatedEmbedFrame } from "./isolated-embed-client";
 
+export type PreviewState = "loading" | "rendered" | "unavailable";
 type Slot = {
   id: string;
   near: boolean;
   loading: boolean;
-  controller?: AbortController | undefined;
-  report: (ready: boolean, failed: boolean) => void;
+  seen: boolean;
+  failed: boolean;
+  controller?: AbortController;
+  report: (state: PreviewState) => void;
 };
 
-// The iframe owns its player. Keep it mounted across appends and height updates.
+// The official iframe owns playback. Focus changes never dispose a widget.
+// Once a card has entered the viewport, only re-admit it on actual re-entry.
 export function categoryEmbeds(dark: boolean) {
   const slots = new Map<HTMLElement, Slot>();
   const mounted = new Set<HTMLElement>();
   let running = 0;
-  let active: HTMLElement | undefined;
-  let watch = 0;
-  let focusTimer = 0;
-  let root: ShadowRoot;
 
-  // X does not expose playback state. Track only our outer frame, including
-  // direct frame-to-frame focus transfers which may not blur window again.
-  function stop() {
-    const el = active;
-    if (!el) return;
-    const slot = slots.get(el);
-    if (!slot) return;
-    el.style.minHeight = el.offsetHeight + "px";
+  function release(el: HTMLElement, slot: Slot) {
+    if (slot.loading) running--;
+    slot.loading = false;
+    if (el.offsetHeight) el.style.minHeight = el.offsetHeight + "px";
+    slot.controller?.abort();
+    delete slot.controller;
+    mounted.delete(el);
+  }
+
+  function suspend(el: HTMLElement, slot: Slot) {
+    if (!slot.controller) return;
     release(el, slot);
-    slot.report(false, false);
+    slot.report("loading");
   }
-  function followFocus() {
-    const frame = root.activeElement;
-    const next = frame instanceof HTMLIFrameElement ? frame.parentElement : null;
-    if (!next || !mounted.has(next) || next === active) return;
-    stop();
-    active = next;
-    visible.observe(next);
-    watch = window.setInterval(followFocus, 100);
-    pump();
-  }
-  function onBlur() {
-    window.clearTimeout(focusTimer);
-    focusTimer = window.setTimeout(followFocus, 0);
-  }
-  function visibility() {
-    if (document.hidden) stop();
-    else pump();
+  function stop() {
+    for (const el of mounted) suspend(el, slots.get(el)!);
   }
   const visible = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      const target = entry.target as HTMLElement;
-      if (target !== active && entry.isIntersecting) {
-        const slot = slots.get(target);
-        visible.unobserve(target);
-        if (slot) { slot.near = true; pump(); }
-        continue;
-      }
-      if (target !== active || entry.isIntersecting || !active) continue;
-      // Do not reinitialize a stopped frame in the prefetch margin.
-      const slot = slots.get(active)!;
-      slot.near = false;
-      stop();
-      visible.observe(target);
+      const el = entry.target as HTMLElement;
+      const slot = slots.get(el);
+      if (!slot) continue;
+      if (entry.isIntersecting) slot.seen = true;
+      if (!slot.seen) continue;
+      slot.near = entry.isIntersecting;
+      if (!slot.near && !slot.loading) suspend(el, slot);
     }
+    pump();
   });
-  function release(el: HTMLElement, slot: Slot) {
-    if (active === el) {
-      visible.unobserve(el);
-      active = undefined;
-      window.clearInterval(watch);
-    }
-    if (slot.loading) running--;
-    slot.loading = false;
-    slot.controller?.abort();
-    slot.controller = undefined;
-    mounted.delete(el);
-  }
+
   function pump() {
-    if (document.hidden) return;
-    for (const [el, slot] of slots) {
+    if (document.hidden || running >= 2) return;
+    const pending = [...slots].filter(([el,s]) =>
+      s.near && !s.failed && !s.controller && el.isConnected);
+    const distance = (el: HTMLElement) => {
+      const rect = el.getBoundingClientRect();
+      return Math.max(0, rect.top - innerHeight, -rect.bottom);
+    };
+    pending.sort(([a],[b]) => distance(a) - distance(b));
+    for (const [el, slot] of pending) {
       if (running >= 2) break;
-      if (!slot.near || slot.controller || !el.isConnected) continue;
       if (mounted.size >= 15) {
-        const victim = [...mounted].find(node => {
-          const old = slots.get(node)!;
-          return !old.near && !old.loading && !node.matches(":focus-within");
-        });
+        const victim = [...mounted].find(node => !slots.get(node)!.near);
         if (!victim) break;
         const old = slots.get(victim)!;
-        victim.style.minHeight = victim.offsetHeight + "px";
         release(victim, old);
-        old.report(false, false);
+        old.report("loading");
       }
       const controller = new AbortController();
       slot.controller = controller;
@@ -107,55 +81,60 @@ export function categoryEmbeds(dark: boolean) {
           if (controller.signal.aborted || status.state === "loading") return;
           if (slot.loading) running--;
           slot.loading = false;
-          el.style.minHeight = "";
           if (status.state === "rendered") {
-            slot.report(true, false);
-          } else {
-            const retryOnReturn = !slot.near && status.state === "timeout";
-            release(el, slot);
-            if (!retryOnReturn) {
-              // Hold admission until the user explicitly retries.
-              slot.controller = controller;
-              slot.report(false, true);
+            if (slot.seen && !slot.near) {
+              suspend(el, slot);
+              pump();
+              return;
             }
+            slot.report("rendered");
+          } else {
+            slot.failed = true;
+            release(el, slot);
+            el.style.minHeight = "";
+            slot.report("unavailable");
           }
           pump();
         },
       });
     }
   }
+  function visibility() {
+    if (document.hidden) stop();
+    else pump();
+  }
   const observer = new IntersectionObserver(entries => {
     for (const entry of entries) {
-      const slot = slots.get(entry.target as HTMLElement);
-      if (slot) slot.near = entry.isIntersecting;
+      const el = entry.target as HTMLElement;
+      const slot = slots.get(el);
+      if (!slot) continue;
+      if (!slot.seen) slot.near = entry.isIntersecting;
     }
     pump();
   }, {rootMargin: "240px 0px"});
-  return (el: HTMLElement, id: string, report: Slot["report"]) => {
-    const slot = {id, report, near: false, loading: false};
+  function register(el: HTMLElement, id: string, report: Slot["report"]) {
+    const slot: Slot = {id, report, near: false, loading: false, seen: false, failed: false};
     if (!slots.size) {
-      root = el.getRootNode() as ShadowRoot;
-      window.addEventListener("blur", onBlur);
       document.addEventListener("visibilitychange", visibility);
       window.addEventListener("pagehide", stop);
       window.addEventListener("pageshow", visibility);
     }
     slots.set(el, slot);
+    visible.observe(el);
     observer.observe(el);
     return () => {
-      observer.unobserve(el);
       visible.unobserve(el);
+      observer.unobserve(el);
+      release(el, slot);
       slots.delete(el);
       if (!slots.size) {
-        window.clearTimeout(focusTimer);
-        window.removeEventListener("blur", onBlur);
         document.removeEventListener("visibilitychange", visibility);
         window.removeEventListener("pagehide", stop);
         window.removeEventListener("pageshow", visibility);
       }
-      release(el, slot);
       el.style.minHeight = "";
       queueMicrotask(pump);
     };
-  };
+  }
+  return register;
 }

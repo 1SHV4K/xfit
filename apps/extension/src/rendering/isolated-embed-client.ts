@@ -120,9 +120,7 @@ export function mountIsolatedEmbedFrame(options: {
   if (!isValidEmbedRequest(request)) throw new Error("Invalid public embed request.");
   const frame = document.createElement("iframe");
   frame.title = "Embedded X post";
-  // Official links use a new browsing context. Keep sandbox inheritance and
-  // block top navigation, forms, downloads and popup sandbox escape.
-  frame.sandbox.add("allow-scripts", "allow-same-origin", "allow-popups");
+  frame.sandbox.add("allow-scripts", "allow-same-origin");
   frame.referrerPolicy = "no-referrer";
   frame.style.cssText =
     "opacity:0;color-scheme:normal;margin:auto;display:block;width:100%;max-width:550px;height:150px;border:0;background:transparent;";

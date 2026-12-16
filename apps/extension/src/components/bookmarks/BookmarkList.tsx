@@ -37,7 +37,7 @@ export function BookmarkList({
   remove: (id: string) => void;
   locate: (id: string) => void;
 }) {
-  const [limit, setLimit] = useState(restore?.count ?? INITIAL_POST_COUNT);
+  const [limit, setLimit] = useState(restore?.ids.length ?? INITIAL_POST_COUNT);
   const [dark, setDark] = useState<boolean>();
   const register = useMemo(() => rich && dark !== undefined ? categoryEmbeds(dark) : undefined, [rich, dark]);
   const listRef = useRef<HTMLUListElement>(null);
@@ -67,20 +67,36 @@ export function BookmarkList({
     if (!anchor) return;
     const root = feedRoot(list) ?? window;
     const action = anchor.querySelector(".original-post") ?? anchor;
-    const align = () => root.scrollBy({top: action.getBoundingClientRect().top - restore.offset, behavior:"instant"});
+    let stopped = false;
+    const align = () => {
+      if (stopped || !action.isConnected) return;
+      const delta = action.getBoundingClientRect().top - restore.offset;
+      if (Math.abs(delta) > 1) root.scrollBy({top: delta, behavior:"instant"});
+    };
     const observer = new ResizeObserver(align);
     observer.observe(list);
     for (const child of list.children) {
       observer.observe(child);
       if (child === anchor) break;
     }
+    // X may issue a late scroll without changing the list dimensions.
+    let correction = 0;
+    const correct = () => {
+      cancelAnimationFrame(correction);
+      correction = requestAnimationFrame(align);
+    };
+    root.addEventListener("scroll", correct, {passive:true});
     const events = ["wheel","touchstart","pointerdown","keydown"];
     function stop() {
+      stopped = true;
+      root.removeEventListener("scroll", correct);
+      cancelAnimationFrame(correction);
       observer.disconnect();
       events.forEach(name => window.removeEventListener(name, stop, true));
     }
     events.forEach(name => window.addEventListener(name, stop, true));
     align();
+    correct();
     const timeout = window.setTimeout(stop, 10000);
     return () => { clearTimeout(timeout); stop(); };
   }, [restore]);
@@ -102,9 +118,10 @@ export function BookmarkList({
     const rootEl = listEl ? feedRoot(listEl) : null;
     const target = rootEl ?? window;
     const onScroll = () => setScrolled(true);
-    target.addEventListener("scroll", onScroll, { passive: true, once: true });
-    return () => target.removeEventListener("scroll", onScroll);
-  }, [canShowMore, scrolled]);
+    const events = restore ? ["wheel","touchmove","keydown","pointerdown"] : ["scroll"];
+    events.forEach(event => target.addEventListener(event, onScroll, { passive: true, once: true }));
+    return () => events.forEach(event => target.removeEventListener(event, onScroll));
+  }, [canShowMore, scrolled, restore]);
 
   useEffect(() => {
     if (!canShowMore || !scrolled) return;
@@ -150,6 +167,7 @@ export function BookmarkList({
       <ul className="category-posts" ref={listRef}>
         {visibleRows.map((row) => (
           <BookmarkLinkCard
+            height={restore?.heights[row.postId]}
             key={row.postId}
             row={row}
             move={move}

@@ -5,7 +5,7 @@ import { primaryPermalink } from "../rendering/native-post-identity";
 import type { Bookmark, View, Operation } from "@xbm/shared";
 import { LibraryCategories } from "./LibraryCategories";
 import { call, useAccount } from "../storage/client";
-import { type FeedState, historyEntryKey } from "../storage/category-return";
+import { type FeedState, readReturn, forgetReturn } from "../storage/category-return";
 import { useBookmarkRenderer } from "../rendering/use-bookmark-renderer";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { browser } from "wxt/browser";
@@ -156,30 +156,6 @@ function LibraryPage({
   }, [picker, feed]);
   const close = useCallback(() => setPicker(null), []);
   useEffect(() => {
-    let live = true;
-    const entry = historyEntryKey();
-    if (entry && view)
-      browser.runtime
-        .sendMessage({ type: "READ_RETURN", entry, account })
-        .then((value) => {
-          if (live && !interacted.current && value && "category" in value) {
-            if ((value.libraryId ?? value.feed?.libraryId ?? view.data.libraryId) !== view.data.libraryId) {
-              setError("Switch to the matching X account to open that library.");
-              return;
-            }
-            setRestore(value.feed);
-            remember(value.category);
-            select(value.category);
-          }
-        })
-        .catch(() =>
-          console.debug("[X Bookmark Manager] Return category unavailable"),
-        );
-    return () => {
-      live = false;
-    };
-  }, [view?.data.libraryId]);
-  useEffect(() => {
     let live = true,
       seq = 0;
     let libraryId = view?.data.libraryId;
@@ -191,6 +167,8 @@ function LibraryPage({
           type: "VIEW",
           categoryId: ALL_BOOKMARKS_VIEW,
         });
+        const session = !interacted.current && !libraryId
+          ? await readReturn(account, data.libraryId) : null;
         if (!live || ticket !== seq) return;
         if (
           knownCategories?.some(
@@ -202,6 +180,16 @@ function LibraryPage({
             "A category was deleted. Its bookmarks moved to Uncategorized.",
           );
         } else setError("");
+        if (session && !interacted.current) {
+          const scope = session.libraryId ?? session.feed?.libraryId;
+          if (scope && scope !== data.libraryId) {
+            setError("Switch to the matching X account to open that library.");
+          } else if (session.category === null || data.categories.some(c => c.id === session.category)) {
+            setRestore(session.feed);
+            remember(session.category);
+            select(session.category);
+          }
+        }
         knownCategories = data.categories;
         libraryId = data.libraryId;
         setNeedsConfirmation(false);
@@ -318,6 +306,7 @@ function LibraryPage({
     return () => feed.removeEventListener("click", choose, true);
   }, [picking, feed, selected]);
   function chooseCategory(id: string | null) {
+    forgetReturn();
     setRestore(undefined);
     interacted.current = true;
     remember(id);

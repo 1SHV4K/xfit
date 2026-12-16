@@ -85,6 +85,9 @@ export class FeedVisibilityController {
 }
 
 function hideElement(el: HTMLElement) {
+  // Hiding a native timeline does not silence a playing HTML video.
+  for (const media of el.querySelectorAll<HTMLMediaElement>("video,audio"))
+    if (!media.paused) media.pause();
   const display = el.style.getPropertyValue("display");
   const priority = el.style.getPropertyPriority("display");
   const ownedAttribute = "data-xbm-owned-display";

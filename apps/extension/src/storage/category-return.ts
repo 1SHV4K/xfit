@@ -13,11 +13,13 @@ export type FeedState = {
   search: string;
   sort: PageQuery["sort"];
   libraryWide: boolean;
-  count: number;
+  ids: string[];
+  cursor: string | null;
+  heights: Record<string,number>;
   postId: string;
   offset: number;
 };
-export const FeedSnapshot = createContext<Omit<FeedState,"postId"|"offset"> & {category:string|null} | null>(null);
+export const FeedSnapshot = createContext<Omit<FeedState,"postId"|"offset"|"heights"> & {category:string|null} | null>(null);
 export type ReturnMessage =
   | {
       type: "REMEMBER_RETURN";
@@ -47,4 +49,27 @@ export async function categoryReturn(message: ReturnMessage, tabId: number) {
   if (value?.entry !== message.entry) return null;
   await browser.storage.session.remove(key);
   return { category: value.category, feed: value.feed };
+}
+
+// X replaces the History header during startup. The session read must outlive
+// both a pending first mount and every replacement root in this document.
+type ReturnSelection = { category: string | null; libraryId?: string; feed?: FeedState };
+let pending: {key: string; result: Promise<ReturnSelection | null>} | undefined;
+
+export function forgetReturn() {
+  pending = undefined;
+}
+
+export function readReturn(account: string, libraryId: string) {
+  const entry = historyEntryKey();
+  if (!entry) return Promise.resolve(null);
+  const key = JSON.stringify([entry, account, libraryId]);
+  if (pending?.key !== key) {
+    pending = {
+      key,
+      result: browser.runtime.sendMessage({type:"READ_RETURN", entry, account})
+        .catch(() => null),
+    };
+  }
+  return pending.result;
 }

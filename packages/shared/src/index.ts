@@ -138,6 +138,7 @@ export const operation = z.discriminatedUnion("type", [
     categoryId: id.nullable(),
   }),
   z.strictObject({ type: z.literal("REMOVE"), ...scoped, postId }),
+  z.strictObject({type:z.literal("RESTORE_ROWS"), ...scoped, postIds:z.array(postId).max(128)}),
   z.strictObject({ type: z.literal("GET"), ...scoped, postId }),
   z.strictObject({ type: z.literal("PAGE"), ...scoped, ...query }),
   z.strictObject({ type: z.literal("VIEW"), ...scoped, categoryId: id }),
@@ -180,6 +181,7 @@ export interface OperationResults {
   CREATE_CATEGORY: Category;
   RENAME_CATEGORY: Category;
   DELETE_CATEGORY: null;
+  RESTORE_ROWS: Bookmark[];
   GET: Bookmark | null;
   SAVE: Bookmark;
   MOVE: null;

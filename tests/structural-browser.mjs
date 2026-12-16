@@ -106,18 +106,29 @@ export async function checkPreviewQueue(page) {
   await host.locator("[data-preview=rendered]").first().waitFor();
   const first = await host.locator("iframe").first().elementHandle();
   assert.deepEqual((await first.getAttribute("sandbox")).split(" ").sort(),
-    ["allow-popups", "allow-same-origin", "allow-scripts"]);
+    ["allow-same-origin", "allow-scripts"]);
   assert.equal(await first.getAttribute("referrerpolicy"), "no-referrer");
+  await host.locator("li").nth(1).scrollIntoViewIfNeeded();
+  await host.locator("li").nth(2).scrollIntoViewIfNeeded();
+  await host.getByText("Preview unavailable").nth(1).waitFor();
   await host.locator("li").nth(3).scrollIntoViewIfNeeded();
   await host.locator("li").nth(6).waitFor();
   await host.locator("li").nth(6).scrollIntoViewIfNeeded();
   await host.locator("li").nth(6).locator("[data-preview=rendered]").waitFor();
-  await host.getByText("Preview unavailable").nth(1).waitFor();
   assert.equal(await host.locator("li").count(), 7);
-  assert.equal(await first.evaluate(el => el.isConnected), true);
+  await page.waitForFunction(frame => !frame.isConnected, first);
   assert.equal(peak, 2);
   assert.equal(requested.includes("991"), false);
   assert.equal(new Set(requested).size, requested.length);
+  const pair = host.locator("li[data-post=\"993\"], li[data-post=\"992\"]");
+  await pair.first().scrollIntoViewIfNeeded();
+  await pair.last().locator("[data-preview=rendered]").waitFor();
+  await pair.first().locator("[data-preview=rendered]").waitFor();
+  await pair.last().evaluate(el => window.scrollBy(0,el.getBoundingClientRect().top - innerHeight/2));
+  await pair.evaluateAll(cards => {
+    for (const card of cards) card.querySelector("iframe").focus();
+  });
+  assert.equal(await pair.locator("iframe:not([inert])").count(),2);
   const protectedCard = host
     .locator("li")
     .filter({ hasText: "Protected post · local reference only." });
@@ -126,22 +137,25 @@ export async function checkPreviewQueue(page) {
     .click();
   await host.getByRole("button", { name: "Programming (6)" }).waitFor();
   assert.equal(await protectedCard.count(), 0);
-  await host.getByRole("button", { name: "All Bookmarks", exact: true }).scrollIntoViewIfNeeded();
+  await host.locator("li").first().scrollIntoViewIfNeeded();
   await host.locator("li").first().locator("[data-preview=rendered]").waitFor();
+  await page.evaluate(() => window.scrollTo(0,0));
   await host.getByRole("button", { name: "All Bookmarks", exact: true }).click();
   await host.locator("[data-preview]").first().waitFor({state:"detached"});
   assert.equal(await host.locator("[data-preview]").count(), 0);
   await host.getByRole("button", {name:"Programming (6)"}).click();
   await host.getByText("Privacy · Rich posts on").click();
   const card = host.locator(".category-posts li").first();
+  await card.scrollIntoViewIfNeeded();
   await card.locator("[data-preview=rendered]").waitFor();
   const playing = await card.locator("iframe").elementHandle();
-  await card.scrollIntoViewIfNeeded();
+  assert.equal(await playing.evaluate(el=>el.inert), false);
   const rect = await playing.boundingBox();
   await page.mouse.click(rect.x + 40, rect.y + 60);
   await page.waitForFunction(frame => frame.getRootNode().activeElement === frame, playing);
   await host.locator(".category-posts li").last().scrollIntoViewIfNeeded();
   await page.waitForFunction(frame => !frame.isConnected, playing);
+  await page.evaluate(() => window.scrollTo(0,0));
   await host.getByRole("checkbox",{name:/I confirm/}).uncheck();
   await host.getByText("Privacy · Rich posts off").waitFor();
   assert.equal(await host.locator("iframe").count(),0);

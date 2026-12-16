@@ -1,3 +1,4 @@
+import { forgetReturn } from "../../storage/category-return";
 import type { ContentScriptContext } from "wxt/utils/content-script-context";
 import { diagnostic } from "./diagnostics";
 import { isHistoryPage, isBookmarksPage } from "./routes";
@@ -10,6 +11,7 @@ export function observeRoute(
     stop?.();
     stop = undefined;
     if (!isBookmarksPage(url) && !isHistoryPage(url)) {
+      forgetReturn();
       diagnostic("Route", { context: "other" });
       return;
     }

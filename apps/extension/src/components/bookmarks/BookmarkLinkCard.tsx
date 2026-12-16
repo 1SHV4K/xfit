@@ -9,12 +9,14 @@ export type MoveBookmark = (
   anchor: HTMLButtonElement,
 ) => void;
 export const BookmarkLinkCard = memo(function BookmarkLinkCard({
+  height,
   row,
   register,
   move,
   remove,
   locate,
 }: {
+  height?: number;
   row: CategoryBookmark;
   register: ReturnType<typeof categoryEmbeds> | undefined;
   move: MoveBookmark;
@@ -28,11 +30,10 @@ export const BookmarkLinkCard = memo(function BookmarkLinkCard({
     setState("local");
     if (!register || row.localOnly || !container.current) return;
     setState("loading");
-    return register(container.current, row.postId, (ready, failed) =>
-      setState(ready ? "rendered" : failed ? "unavailable" : "loading"));
+    return register(container.current, row.postId, setState);
   }, [register, row.localOnly, row.postId, attempt]);
   return (
-    <li>
+    <li data-post={row.postId} style={{minHeight:height}}>
       <div ref={container} data-preview={state} aria-busy={state === "loading"} />
       {row.localOnly && <small>Protected post · local reference only.</small>}
       {state === "unavailable" && <div role="status" className="preview-error">
@@ -40,7 +41,7 @@ export const BookmarkLinkCard = memo(function BookmarkLinkCard({
         <button onClick={() => retry(n => n + 1)}>Retry preview</button>
       </div>}
       <div className="post-actions">
-      <BookmarkPreview row={row} published={state === "rendered" || state === "loading"} />
+      <BookmarkPreview row={row} published={!!register && !row.localOnly && state !== "unavailable"} />
       <PostCategoryControl
         categoryId={row.categoryId}
         open={(anchor) => move(row, anchor)}
