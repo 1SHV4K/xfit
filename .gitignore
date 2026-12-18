@@ -8,3 +8,5 @@ build/
 
 /apps/extension/.output/chrome-mv3-panel-test/
 /apps/extension/.output/chrome-mv3-fixture/
+/apps/extension/.output/drive-lab/
+/apps/extension/drive-lab/.wxt/

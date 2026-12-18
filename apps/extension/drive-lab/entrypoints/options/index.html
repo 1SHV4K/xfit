@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Drive feasibility · development only</title>
+  <meta name="manifest.open_in_tab" content="true">
+  <link rel="stylesheet" href="./style.css">
+</head>
+<body>
+  <h1>Drive feasibility</h1>
+  <p id="registration"></p>
+  <p>Synthetic fixtures only. No access to X or local libraries. Closing this tab forgets the recovery key.</p>
+  <output id="status" role="status">Signed out</output>
+  <fieldset>
+    <legend>Google identity</legend>
+    <label>Account<select id="account"><option value="">Chrome account chooser or default</option></select></label>
+    <button id="login">Sign in</button><button id="logout">Sign out locally</button>
+    <p id="profile"></p>
+    <button id="consent">Allow the hidden Drive app folder</button>
+  </fieldset>
+  <fieldset id="tests" disabled>
+    <legend>Encrypted test backups</legend>
+    <p>Copy your generated key separately before uploading. Paste it in the other profile. Never send it in chat.</p>
+    <label>Test recovery key<input type="password" id="secret" autocomplete="off" spellcheck="false" maxlength="43"></label>
+    <button id="generate">Generate key</button><button id="reveal">Show key</button>
+    <button id="create">Create and upload sample</button>
+    <label>Test run<select id="runs"></select></label>
+    <button id="list">List test files</button><button id="read">Download and verify</button>
+    <button id="update">Update to revision 2</button><button id="remove">Delete selected test</button>
+  </fieldset>
+  <script type="module" src="./main.ts"></script>
+</body>
+</html>
