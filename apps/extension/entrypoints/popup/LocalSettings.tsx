@@ -51,7 +51,7 @@ export function Settings({library,info,save}:{
           void commit(()=>local({type:"LINK_LIBRARY",libraryId:library.id,account:handle,confirm:true}));
       }}>Link this library</button>
     </>}
-    <h3>Extension preferences</h3>
+    <h3>Xfit preferences</h3>
     <label><input type="checkbox" checked={picker} onChange={e=>{
       const preferences={picker:e.target.checked,appearance};
       update(preferences);

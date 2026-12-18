@@ -159,7 +159,7 @@ export function CategoryManagement({
       ) : mode === "delete" ? (
         <>
           <p>
-            {counts.byCategory[id] ?? 0} bookmarks will move to Uncategorized.
+            {counts.byCategory[id] ?? 0} bookmarks will move to Uncategorized in Xfit.
             Your original X bookmarks will stay saved.
           </p>
           <button onClick={() => setMode("manage")}>Cancel</button>{" "}

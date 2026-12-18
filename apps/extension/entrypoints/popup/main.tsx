@@ -81,7 +81,7 @@ function Popup() {
   return <LibraryCategories.Provider value={view}>
     <div className="dashboard" data-theme={info.preferences.appearance}>
     <header>
-      <div className="brand"><BookmarkLogo size={28}/>X Bookmarks
+      <div className="brand"><BookmarkLogo size={28}/>Xfit
         <small>{accounts[libraryId] ? "@"+accounts[libraryId] : "Local guest"}</small>
       </div>
       <select aria-label="Active library" value={libraryId} onChange={e => {
@@ -105,7 +105,7 @@ function Popup() {
           <button disabled={!categories.length} onClick={()=>manage("manage")}>Manage</button>
           <button className="primary" onClick={()=>manage("create")}>＋ New</button>
         </div>
-        {!categories.length && <p>Create a category to organize your bookmarks.</p>}
+        {!categories.length && <p>Welcome to Xfit. Create a category to organize your bookmarks.</p>}
         {items.map(c => <div key={c.id} className="row">
           <button title={c.name+" · Open in X History"} onClick={()=>void open(c.id===UNCATEGORIZED_ID?null:c.id)}>
             <span className="symbol">{c.icon || c.color ? <CategoryDot icon={c.icon} color={c.color}/> : <Icon name="folder"/>}</span>

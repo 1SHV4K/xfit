@@ -1,6 +1,0 @@
-:root {color-scheme:light dark;font:16px/1.5 system-ui}
-    body {max-width:42rem;margin:3rem auto;padding:0 16px;font:inherit}
-    fieldset {margin:1rem 0;border:1px solid #8888;border-radius:8px}
-    input,select,button {max-width:100%;padding:6px;margin:4px;font:inherit}
-    input,select {width:94%} button:enabled{cursor:pointer}
-    output {display:block;padding:12px;background:#8882;overflow-wrap:anywhere}

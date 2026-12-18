@@ -42,7 +42,7 @@ try {
     await manager.goto("chrome://extensions");
     await manager.locator("#devMode").click();
     await manager.locator("#loadUnpacked").waitFor();
-    await manager.getByText("X Bookmark Manager", { exact: true }).waitFor();
+    await manager.getByText("Xfit — Bookmark Manager for X", { exact: true }).waitFor();
   }
   await context.route("**/*", (route) =>
     route.request().url().startsWith("https://x.com/") &&

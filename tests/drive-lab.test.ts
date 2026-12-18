@@ -1,3 +1,4 @@
+import { DriveLab } from "../apps/extension/drive-lab/drive";
 import { it, expect, vi } from "vitest";
 import { GoogleSession, appData, scopes } from "../apps/extension/drive-lab/auth";
 import { recoveryKey, restore, seal } from "../apps/extension/drive-lab/crypto";
@@ -20,7 +21,7 @@ it("authenticates ciphertext, version, Google subject and run with a separate re
 
 function mockGoogle(){
   const identity={
-    getAuthToken:vi.fn(async (options:{scopes?:string[]})=>({token:"synthetic",grantedScopes:options.scopes})),
+    getAuthToken:vi.fn(async (options:{scopes?:string[]})=>({token:crypto.randomUUID(),grantedScopes:options.scopes})),
     removeCachedAuthToken:vi.fn(async()=>{}),
     clearAllCachedAuthTokens:vi.fn(async()=>{}),
   };
@@ -32,7 +33,7 @@ it("separates consent, refuses a partial grant, blocks a different subject and c
   await session.signIn();
   expect(identity.getAuthToken).toHaveBeenCalledWith(expect.objectContaining({scopes,interactive:true}));
   await expect(session.drive("/drive/v3/files")).rejects.toThrow();
-  identity.getAuthToken.mockResolvedValueOnce({token:"synthetic",grantedScopes:scopes});
+  identity.getAuthToken.mockResolvedValueOnce({token:crypto.randomUUID(),grantedScopes:scopes});
   await expect(session.consent()).rejects.toThrow();
   expect(session.enabled).toBe(false);
   await session.consent();
@@ -52,7 +53,7 @@ it("handles cancellation, offline, expired tokens and revocation without interac
   await expect(session.signIn()).rejects.toThrow(/cancelled/);
   expect(session.profile).toBeUndefined();
   transport.mockRejectedValueOnce(Error("offline"));
-  await expect(session.signIn()).rejects.toThrow(/Network/);
+  await expect(session.signIn()).rejects.toThrow(/Google profile lookup failed/);
   await session.signIn();
   await session.consent();
   transport.mockResolvedValueOnce(new Response(null,{status:401}));
@@ -63,4 +64,73 @@ it("handles cancellation, offline, expired tokens and revocation without interac
   await expect(session.drive("/drive/v3/files")).rejects.toThrow(/revoked/);
   expect(session.enabled).toBe(false);
   expect(session.profile).toBeUndefined();
+});
+
+it("rejects stale sign-in and consent results after sign-out",async()=>{
+  const {session}=mockGoogle();
+  const login=session.signIn();
+  await session.signOut();
+  await expect(login).rejects.toThrow(/session changed/);
+  expect(session.profile).toBeUndefined();
+  await session.signIn();
+  const consent=session.consent();
+  await session.signOut();
+  await expect(consent).rejects.toThrow(/session changed/);
+  expect(session.enabled).toBe(false);
+});
+
+it("keeps synthetic Drive writes scoped and requires authenticated recovery before deletion",async()=>{
+  const {identity}=mockGoogle();
+  const key=recoveryKey();
+  let file: {meta:Record<string,unknown>; body:string}|undefined;
+  const writes:string[]=[];
+  // Preserve the browser fetch receiver check which caught the live sign-in failure.
+  vi.stubGlobal("fetch",async function(this:unknown,address:string,init:RequestInit){
+    if(this!==globalThis) throw Error("Illegal invocation");
+    const url=new URL(address);
+    if(url.href==="https://openidconnect.googleapis.com/v1/userinfo")
+      return Response.json({sub:"alice",email:"alice@example.invalid",email_verified:true});
+    if(url.origin!=="https://www.googleapis.com") throw Error();
+    if(init.method) writes.push(init.method);
+    if(init.method==="POST"){
+      const parts=String(init.body).split("\r\n");
+      const body=parts[7]!;
+      const meta={...JSON.parse(parts[3]!),id:"fixture",size:String(body.length)};
+      file={body,meta};
+      return Response.json(meta);
+    }
+    if(url.searchParams.get("spaces")==="appDataFolder")
+      return Response.json({files:file?[file.meta]:[]});
+    if(!file || !url.pathname.endsWith("/fixture")) return new Response(null,{status:404});
+    if(init.method==="PATCH"){
+      file.body=String(init.body);
+      return Response.json({});
+    }
+    if(init.method==="DELETE"){
+      file=undefined;
+      return new Response(null,{status:204});
+    }
+    return new Response(file.body);
+  });
+  try {
+    async function connect(){
+      const session=new GoogleSession(identity);
+      await session.signIn();
+      await session.consent();
+      return new DriveLab(session);
+    }
+    const first=await connect();
+    const {run}=await first.create(key);
+    expect(file?.meta.parents).toEqual(["appDataFolder"]);
+    expect(JSON.stringify(file)).not.toContain(key);
+    const second=await connect();
+    await expect(second.remove(run,recoveryKey())).rejects.toThrow();
+    expect(writes).toEqual(["POST"]);
+    expect(await second.download(run,key)).toBe(1);
+    await second.update(run,key);
+    expect(await first.download(run,key)).toBe(2);
+    await first.remove(run,key);
+    expect(writes).toEqual(["POST","PATCH","DELETE"]);
+    expect(file).toBeUndefined();
+  } finally {vi.unstubAllGlobals();}
 });

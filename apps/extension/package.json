@@ -7,7 +7,6 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:dev": "wxt build --mode development",
-    "build:drive-lab": "wxt build drive-lab --mode drive-lab",
     "typecheck": "wxt prepare && tsc --noEmit"
   },
   "dependencies": {

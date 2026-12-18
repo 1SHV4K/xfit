@@ -7,8 +7,12 @@ function decode(value: string) {
   if (encode(bytes)!==value) throw Error();
   return bytes;
 }
-export const recoveryKey = () => encode(crypto.getRandomValues(new Uint8Array(32)));
+export function recoveryKey() {
+  const bytes=crypto.getRandomValues(new Uint8Array(32));
+  try { return encode(bytes); } finally { bytes.fill(0); }
+}
 async function key(value: string) {
+  if(value.length!==43) throw Error();
   const bytes=decode(value);
   if (bytes.length!==32) throw Error();
   try {

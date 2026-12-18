@@ -11,7 +11,8 @@ export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   manifestVersion: 3,
   manifest: {
-    name: "X Bookmark Manager",
+    name: "Xfit — Bookmark Manager for X",
+    description: "Organize X bookmarks into categories, search saved links and back up your local libraries with Xfit.",
     permissions: ["storage"],
     icons,
     action: { default_icon: icons },

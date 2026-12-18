@@ -7,7 +7,7 @@ const fields="id,name,appProperties,size";
 const mimeType="application/json";
 type Item={id:string;run:string};
 
-function parse(file:any): Item {
+function parse(file:{id?:unknown; name?:unknown; size?:unknown; appProperties?:{lab?:unknown; run?:unknown}}): Item {
   const run=file?.appProperties?.run;
   if(file?.appProperties?.lab!==marker || typeof run!=="string" ||
      !/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/.test(run) ||
@@ -26,7 +26,9 @@ export class DriveLab {
 
   async create(secret:string) {
     const run=crypto.randomUUID();
-    const encrypted=await seal(secret,this.subject,run,1);
+    const subject=this.subject;
+    const encrypted=await seal(secret,subject,run,1);
+    if(subject!==this.subject) throw new LabError("Google account changed.");
     const metadata={name:marker+"-"+run,mimeType,parents:["appDataFolder"],appProperties:{lab:marker,run}};
     const boundary=crypto.randomUUID();
     const part=(body:string)=>"--"+boundary+"\r\nContent-Type: application/json\r\n\r\n"+body+"\r\n";
@@ -54,12 +56,14 @@ export class DriveLab {
   }
 
   private async verified(run:string,secret:string) {
+    const subject=this.subject;
     const matches=(await this.list()).filter(item=>item.run===run);
     const item=matches[0];
     if(!item || matches.length!==1) throw new LabError("Test missing or ambiguous for this account.");
     const response=await this.session.drive(files+"/"+item.id+"?alt=media");
-    const revision=await restore(secret,this.subject,run,await response.text());
-    return {...item,revision};
+    const revision=await restore(secret,subject,run,await response.text());
+    if(subject!==this.subject) throw new LabError("Google account changed.");
+    return {...item,revision,subject};
   }
 
   async download(run:string,secret:string) {
@@ -69,7 +73,8 @@ export class DriveLab {
   async update(run:string,secret:string) {
     const item=await this.verified(run,secret);
     if(item.revision!==1) throw new LabError("Test already updated.");
-    const body=await seal(secret,this.subject,run,2);
+    const body=await seal(secret,item.subject,run,2);
+    if(item.subject!==this.subject) throw new LabError("Google account changed.");
     await this.session.drive("/upload"+files+"/"+item.id+"?uploadType=media",{
       method:"PATCH",headers:{"Content-Type":mimeType},body,
     });
@@ -78,6 +83,7 @@ export class DriveLab {
 
   async remove(run:string,secret:string) {
     const item=await this.verified(run,secret);
+    if(item.subject!==this.subject) throw new LabError("Google account changed.");
     await this.session.drive(files+"/"+item.id,{method:"DELETE"});
     if((await this.list()).some(row=>row.run===run)) throw Error();
   }
