@@ -1,3 +1,4 @@
+import { canSharePreviews, requestPreviewAccess } from "../../src/rendering/preview-permission";
 import { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { browser } from "wxt/browser";
@@ -34,7 +35,7 @@ function Popup() {
   const [section, navigate] = useState<typeof sections[number]>(location.hash === "#backup" ? "Backup" : "Library");
   const [editing, edit] = useState<string>();
   const scroll = useRef<HTMLDivElement>(null);
-  const [data, setData] = useState<{libraries: Library[], info: LocalInfo, usage:number, view:View, prefs:Record<string,unknown>}>();
+  const [data, setData] = useState<{libraries: Library[], info: LocalInfo, usage:number, previewAccess:boolean, view:View, prefs:Record<string,unknown>}>();
   const [mode, manage] = useState<"manage"|"create">();
   const [error, fail] = useState("");
   const [revision, reload] = useState(0);
@@ -45,14 +46,15 @@ function Popup() {
     (async () => {
       const libraries = await query({type:"LIBRARIES"});
       const info = await local<LocalInfo>({type:"LOCAL_INFO"});
-      const {usage=0} = await navigator.storage.estimate();
+      const {usage=0} = await navigator.storage.estimate().catch(() => ({usage:0}));
+      const previewAccess = await canSharePreviews().catch(() => false);
       const {popupLibrary} = await browser.storage.local.get("popupLibrary");
       const libraryId = libraries.find(l => l.id === popupLibrary)?.id;
       const view = await query({type:"VIEW", libraryId, categoryId: ALL_BOOKMARKS_VIEW});
       if (!libraries.some(l => l.id === view.libraryId)) return;
       const prefs = await browser.storage.local.get([UNCATEGORIZED_ID, ...view.categories.map(c => c.id)]
         .map(id => "rich." + view.libraryId + "." + id));
-      if (live) setData({libraries, info, usage, view, prefs});
+      if (live) setData({libraries, info, usage, previewAccess, view, prefs});
     })().catch(e => { if (live) fail(String(e)); });
     return () => { live = false; browser.storage.local.onChanged.removeListener(refresh); };
   }, [revision]);
@@ -129,9 +131,16 @@ function Popup() {
       }}/>
       <h3>Rich posts</h3>
       <p>Enable rich posts only for public categories. Preview IDs are shared with x-bookmark-renderer.pages.dev and X when viewed, including future additions. Keep protected posts local-only. Uncheck to revoke.</p>
+      {import.meta.env.FIREFOX && !data.previewAccess &&
+        <button onClick={() => void requestPreviewAccess().then(granted => {
+          if (granted) reload(n => n+1);
+          else fail("Firefox access declined. Rich posts remain off.");
+        }).catch(() => fail("Check Xfit permissions in Firefox Add-ons."))}>
+          Allow preview access in Firefox
+        </button>}
       {items.map(c => {
         const key = "rich."+libraryId+"."+c.id;
-        return <label key={key}><input type="checkbox" checked={prefs[key]===true}
+        return <label key={key}><input type="checkbox" disabled={!data.previewAccess && prefs[key]!==true} checked={prefs[key]===true}
           onChange={e=>void browser.storage.local.set({[key]:e.target.checked}).catch(()=>fail("Preference could not be saved."))}/> {c.name}</label>;
       })}
       <button onClick={overview}>View local libraries</button>

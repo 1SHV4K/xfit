@@ -1,3 +1,4 @@
+import { permissionSignal } from "../../rendering/preview-permission";
 import { UNCATEGORIZED_ID } from "@xbm/shared/constants";
 import { useCallback, useLayoutEffect, useEffect, useMemo, useRef, useState } from "react";
 import { browser } from "wxt/browser";
@@ -29,6 +30,27 @@ export function SavedReferences({
   locate: (id: string) => void;
 }) {
   const preference = "rich." + libraryId + "." + categoryId;
+  const [allowed, allow] = useState(!import.meta.env.FIREFOX);
+  useEffect(() => {
+    if (!import.meta.env.FIREFOX) return;
+    let revision = 0;
+    function check() {
+      const request = ++revision;
+      allow(false);
+      browser.runtime.sendMessage({type:"PREVIEW_ACCESS"}).then(granted => {
+        if (request === revision) allow(granted === true);
+      }).catch(() => {});
+    }
+    function changed(changes: Record<string, unknown>) {
+      if (permissionSignal in changes) check();
+    }
+    browser.storage.local.onChanged.addListener(changed);
+    check();
+    return () => {
+      revision++;
+      browser.storage.local.onChanged.removeListener(changed);
+    };
+  }, []);
   const [consent, setConsent] = useState(false);
   const [privacyError, setPrivacyError] = useState(false);
   useEffect(() => {
@@ -230,9 +252,10 @@ export function SavedReferences({
         </p>
       )}
       {!libraryWide && <details className="privacy">
-        <summary>Privacy · Rich posts {consent ? "on" : "off"}</summary>
+        <summary>Privacy · Rich posts {allowed && consent ? "on" : "off"}</summary>
+        {!allowed && <p>Previews are paused. Allow Firefox previews in Xfit’s popup under Settings to use checked categories.</p>}
         <label className="rich-consent">
-          <input type="checkbox" checked={consent}
+          <input type="checkbox" checked={consent} disabled={!allowed && !consent}
             onChange={e => void updateConsent(e.target.checked)} />
           I confirm preview-enabled posts in this category are public. Share their IDs with
           x-bookmark-renderer.pages.dev and X when viewed. This includes future additions.
@@ -240,7 +263,7 @@ export function SavedReferences({
         </label>
       </details>}
       {privacyError && <p role="alert">Could not read or save privacy settings. Check before reloading.</p>}
-      {consent && !libraryWide && results.length > 0 && (
+      {allowed && consent && !libraryWide && results.length > 0 && (
         <p className="widget-help">For expanded text and social actions, use <strong>Read full post</strong>.</p>
       )}
       {results.length > 0 && (
@@ -249,7 +272,7 @@ export function SavedReferences({
         <BookmarkList
           restore={resume}
           key={scopeKey}
-          rich={consent && !libraryWide}
+          rich={allowed && consent && !libraryWide}
           rows={results}
           hasMore={!!cursor && !error}
           loadingMore={busy && records.length > 0}

@@ -7,7 +7,10 @@
     "dev": "wxt",
     "build": "wxt build",
     "build:dev": "wxt build --mode development",
-    "typecheck": "wxt prepare && tsc --noEmit"
+    "typecheck": "wxt prepare && tsc --noEmit",
+    "build:firefox": "wxt build -b firefox --mv3",
+    "build:unpacked": "wxt build -b chrome -c wxt.unpacked.config.ts",
+    "package:desktop": "wxt zip -b chrome -c wxt.unpacked.config.ts && wxt zip -b firefox --mv3"
   },
   "dependencies": {
     "@floating-ui/dom": "latest",

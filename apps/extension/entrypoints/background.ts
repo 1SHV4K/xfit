@@ -6,6 +6,7 @@ import { execute, mutates } from "../src/services/library-engine";
 import { exportBackup, preferences, restoreBackup } from "../src/services/backup";
 import { bindAccount, linkLibrary } from "../src/services/library";
 import { categoryReturn } from "../src/storage/category-return";
+import { canSharePreviews, permissionSignal } from "../src/rendering/preview-permission";
 import { validMessage } from "../src/storage/messages";
 
 export default defineBackground(() => {
@@ -24,6 +25,13 @@ export default defineBackground(() => {
       throw e;
     }));
   }
+  if (import.meta.env.FIREFOX) {
+    // Invalidate active feeds on browser-level permission changes, including
+    // revocation through about:addons while a preview is playing.
+    const notify = () => void browser.storage.local.set({[permissionSignal]: crypto.randomUUID()});
+    browser.permissions.onAdded.addListener(notify);
+    browser.permissions.onRemoved.addListener(notify);
+  }
   browser.runtime.onMessage.addListener((raw, sender, respond) => {
     if (sender.id !== browser.runtime.id || !sender.url) return;
     const extension = sender.url.startsWith(browser.runtime.getURL("/"));
@@ -38,6 +46,10 @@ export default defineBackground(() => {
         browser.tabs.create({url: browser.runtime.getURL("/library.html") +
           (binding ? "#" + encodeURIComponent(binding.value) : "")})
       ).then(() => respond(true), () => respond(false));
+      return true;
+    }
+    if (import.meta.env.FIREFOX && raw?.type === "PREVIEW_ACCESS") {
+      canSharePreviews().then(respond, () => respond(false));
       return true;
     }
     if (raw?.type === "READ_PREFERENCES") {

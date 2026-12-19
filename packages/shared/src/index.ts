@@ -1,4 +1,6 @@
 import { z } from "zod";
+// MV3 forbids dynamic code. Disable Zod’s Function probe before creating schemas.
+z.config({ jitless: true });
 export { ALL_BOOKMARKS_VIEW, UNCATEGORIZED_ID } from "./constants";
 export const postId = z.string().regex(/^[1-9]\d{0,19}$/);
 const id = z.string().min(1).max(128);

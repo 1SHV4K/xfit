@@ -74,6 +74,8 @@ export async function checkLoading(page, development) {
       await cards.waitFor();
       assert.equal(await cards.getAttribute("aria-pressed"), "true");
       assert.equal(await oldFeed.evaluate((el) => el.style.display), "grid");
+      // The navigation chips mount before the asynchronous IndexedDB page resolves.
+      await host.locator("li").nth(3).waitFor({ state: "attached" });
       assert.equal(await host.locator("li").count(), 4);
       assert.equal(await host.getByRole("dialog").count(), 0);
       assert.equal(await host.count(), 1);

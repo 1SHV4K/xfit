@@ -1,6 +1,6 @@
 import { browser } from "wxt/browser";
 
-// Chrome's history entry key survives Back without adding state to X's own history.
+// The Navigation API entry key survives Back without adding state to X's own history.
 export function historyEntryKey() {
   return (
     window as Window & { navigation?: { currentEntry?: { key: string } } }
