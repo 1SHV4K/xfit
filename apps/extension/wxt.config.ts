@@ -1,5 +1,6 @@
 import { defineConfig } from "wxt";
 
+declare const process: { env: { XFIT_RELEASE_OUTPUT?: string } };
 const icons = {
   16: "icons/icon-16.png",
   32: "icons/icon-32.png",
@@ -10,6 +11,7 @@ const icons = {
 export default defineConfig({
   modules: ["@wxt-dev/module-react"],
   manifestVersion: 3,
+  outDir: process.env.XFIT_RELEASE_OUTPUT ?? ".output",
   zip: { name: "xfit", zipSources: false },
   manifest: ({ browser }) => ({
     ...(browser === "firefox" ? {

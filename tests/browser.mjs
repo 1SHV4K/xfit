@@ -19,7 +19,7 @@ const loadingHtml = await readFile(
 const historyHtml = await readFile("tests/fixtures/history-page.html", "utf8");
 const unsupported = await readFile("tests/fixtures/timeline.html", "utf8");
 const mode = process.env.TEST_BUILD ?? "production";
-const dir = path.resolve(
+const dir = process.env.XFIT_TEST_INSTALL ?? path.resolve(
   "apps/extension/.output/chrome-mv3" +
     (mode === "production" ? "" : "-" + mode),
 );

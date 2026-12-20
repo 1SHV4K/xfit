@@ -8,6 +8,7 @@
     "build:dev": "pnpm --filter extension build:dev",
     "typecheck": "pnpm --filter extension typecheck",
     "test": "vitest run",
+    "release:build": "python3 -B scripts/release.py",
     "test:browser": "node tests/browser.mjs"
   },
   "devDependencies": {
