@@ -23,7 +23,7 @@
 
 Xfit is a free desktop browser extension for organizing bookmarks directly in X. Keep design references, job leads and weekend reading in separate categories while leaving **All Bookmarks** just as X provides it.
 
-![Xfit demo showing a bookmark moving between Design, Development, Ideas and Uncategorized](assets/xfit-demo.png)
+![Xfit demo showing a bookmark moving between Design, Development, Ideas and Uncategorized](.assets/xfit-demo.png)
 
 *The interactive demo uses fictional posts. In X, your own categories appear in Bookmarks.*
 
